@@ -14,6 +14,14 @@ A route connects two destinations in the recorded direction. Curves illustrate c
 
 The flat map uses [GSAP 3.13.0](https://github.com/greensock/GSAP/blob/3.13.0/dist/gsap.min.js) for pan and zoom transitions. The [GSAP license](https://gsap.com/standard-license) applies. The original copyright and license notice remain in the local copy.
 
-## Illustrations and photographs
+## Cover photography
 
-The wide (1672 × 941) and vertical (864 × 1821) illustrations of Lofoten, Seattle and New York were made with OpenAI image generation. The website draws the moving aurora and star trails in a canvas layer. The [photography collection](../#photography) displays the existing photographs by Zitao Zhang. Campus images have [separate credits and licenses](CAMPUS-CREDITS.md).
+The homepage uses three locally hosted photographs. The files were cropped, downsized and encoded for landscape and portrait screens. The aurora in the Lofoten photograph is real. The moving light, stars and meteors are separate canvas effects.
+
+- **Flakstad, Lofoten, Norway** by [Johannes Groll](https://unsplash.com/photos/upXoQv5GAr8), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [Wikimedia Commons record](https://commons.wikimedia.org/wiki/File:Lofoten,_Norway_(Unsplash).jpg) · [5059 × 2846 source](https://github.com/bjarneo/various-themes/blob/069a3efffd312287ff8dbde853365980e55f54b0/fjord/night/backgrounds/3-lofoten-aurora-fjord.jpg).
+- **Space Needle, Seattle** · [5520 × 3680 source](https://github.com/tallyfy/denizen-assets/blob/909730c2149f7e526459c448e10b2b38a0ee61d9/assets/US-SE-2.jpg).
+- **Lower Manhattan, New York** · [5577 × 3718 source](https://github.com/tallyfy/denizen-assets/blob/909730c2149f7e526459c448e10b2b38a0ee61d9/assets/US-NYC-1.jpg).
+
+The Seattle and New York photographs come from Unsplash via [Tallyfy Denizen Assets](https://github.com/tallyfy/denizen-assets/blob/909730c2149f7e526459c448e10b2b38a0ee61d9/README.md#L233-L243) under the [Unsplash License](https://unsplash.com/license). The collection does not identify the individual photographers for these two images.
+
+Zitao Zhang took the photographs in the [photography collection](../#photography). Campus images have [separate credits and licenses](CAMPUS-CREDITS.md).

@@ -97,7 +97,13 @@
   describe();
   document.addEventListener('archive-language', describe);
   switcher.querySelectorAll('button').forEach((button) => {
-    button.addEventListener('click', () => change(Number(button.dataset.scene)));
+    const step = Number(button.dataset.scene);
+    button.addEventListener('click', () => change(step));
+    button.addEventListener('pointerenter', () => {
+      if (navigator.connection?.saveData) return;
+      const next = (current + step + scenes.length) % scenes.length;
+      load(scenes[next]).catch(() => {});
+    });
   });
   document.addEventListener('keydown', (event) => {
     if (event.altKey || event.metaKey || event.ctrlKey || document.querySelector('dialog[open], .menu-open'))
@@ -135,7 +141,11 @@
       'load',
       () => {
         const defer = window.requestIdleCallback || ((fn) => setTimeout(fn, 800));
-        defer(() => scenes.slice(1).forEach((img) => load(img).catch(() => {})));
+        // Keep two extra 4K decodes off the initial scroll path.
+        defer(() => {
+          if (scenes[0].currentSrc.endsWith('-4k.avif')) return;
+          scenes.slice(1).forEach((img) => load(img).catch(() => {}));
+        });
       },
       { once: true },
     );
@@ -202,33 +212,22 @@
     const a = Math.max(0, Math.min(1, (t - low) / (high - low)));
     return a * a * (3 - 2 * a);
   };
-  // Trace the luminous lower edge of each composition in image coordinates.
+  // Both crops show the same two folds above Flakstad. Trace them once in
+  // landscape coordinates so the light stays on the photograph as it resizes.
   const ribbons = [
     [
-      [0.51, 0.525],
-      [0.57, 0.435],
-      [0.635, 0.365],
-      [0.69, 0.385],
-      [0.76, 0.346],
-      [0.805, 0.275],
-      [0.894, 0.21],
-      [0.91, 0.115],
-      [0.963, 0],
+      [0.185, 0.298], [0.23, 0.4], [0.302, 0.475], [0.398, 0.556],
+      [0.475, 0.599], [0.548, 0.632], [0.58, 0.674], [0.63, 0.706],
+      [0.647, 0.746],
     ],
     [
-      [0.282, 0.619],
-      [0.39, 0.572],
-      [0.485, 0.545],
-      [0.59, 0.555],
-      [0.684, 0.513],
-      [0.798, 0.481],
-      [0.897, 0.457],
-      [0.95, 0.389],
-      [1.02, 0.315],
+      [0.548, 0.63], [0.584, 0.594], [0.628, 0.572], [0.659, 0.601],
+      [0.698, 0.592], [0.727, 0.563], [0.754, 0.46], [0.775, 0.358],
+      [0.838, 0.253], [0.88, 0.129], [0.926, -0.04],
     ],
   ];
   const ray = document.createElement('canvas');
-  ray.width = 2;
+  ray.width = 24;
   ray.height = 168;
   const brush = ray.getContext('2d');
   const color = brush.createLinearGradient(0, 0, 0, 168);
@@ -236,38 +235,53 @@
     color.addColorStop([0, 0.28, 0.6, 0.82, 0.88, 1][i], c),
   );
   brush.fillStyle = color;
-  brush.fillRect(0, 0, 2, 168);
+  brush.fillRect(0, 0, ray.width, ray.height);
+  // Overlapping feathered rays avoid a comb of hard stripes on the soft sky.
+  const feather = brush.createLinearGradient(0, 0, ray.width, 0);
+  feather.addColorStop(0, '#0000');
+  feather.addColorStop(0.5, '#000');
+  feather.addColorStop(1, '#0000');
+  brush.globalCompositeOperation = 'destination-in';
+  brush.fillStyle = feather;
+  brush.fillRect(0, 0, ray.width, ray.height);
   let rays = [],
     curtains = 1;
   function composeSky() {
     const tall = matchMedia('(max-aspect-ratio: 4/5)').matches;
-    const ratio = tall ? 864 / 1821 : 1672 / 941;
+    // The portrait file keeps the full height and columns 1869–3765 of 5059.
+    const ratio = tall ? 2 / 3 : 16 / 9;
     const iw = Math.max(w, h * ratio),
       ih = iw / ratio;
     const [x, y] = getComputedStyle(scenes[0])
       .objectPosition.split(' ')
       .map((n) => parseFloat(n) * 0.01);
-    const points = ribbons[tall ? 1 : 0],
-      width = Math.max(1, iw / 1100);
+    const full = tall ? iw * (5059 / 1897) : iw;
+    const left = (w - iw) * x - (tall ? iw * (1869 / 1897) : 0);
+    const width = Math.max(1, full / 870);
     rays = [];
-    for (let i = 1; i < points.length; i++) {
-      const [ax, ay] = points[i - 1],
-        [bx, by] = points[i];
-      const steps = Math.ceil((iw * (bx - ax)) / width);
-      for (let j = 0; j < steps; j++) {
-        const t = j / steps,
-          u = ax + (bx - ax) * t;
-        const xx = (w - iw) * x + iw * u;
-        if (xx < 0 || xx > w) continue;
-        const v = ay + (by - ay) * (0.6 * t + 0.4 * t * t * (3 - 2 * t));
-        rays.push({
-          x: xx,
-          y: (h - ih) * y + ih * v,
-          u,
-          length: ih * (tall ? 0.08 : 0.17),
-          weight: (0.18 + 0.17 * Math.random()) * smooth(points[0][0], points[1][0], u),
-          width: width * 1.27,
-        });
+    for (const points of ribbons) {
+      const end = points.length - 1;
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1],
+          [bx, by] = points[i];
+        const steps = Math.ceil((full * (bx - ax)) / width);
+        for (let j = 0; j < steps; j++) {
+          const t = j / steps,
+            u = ax + (bx - ax) * t;
+          const xx = left + full * u;
+          if (xx < 0 || xx > w) continue;
+          const v = ay + (by - ay) * t;
+          const taper =
+            smooth(points[0][0], points[1][0], u) * (1 - smooth(points[end - 1][0], points[end][0], u));
+          rays.push({
+            x: xx,
+            y: (h - ih) * y + ih * v,
+            u,
+            length: ih * 0.19,
+            weight: random(0.065, 0.104) * taper,
+            width: width * 6,
+          });
+        }
       }
     }
   }
@@ -283,20 +297,27 @@
       const length = r.length * (1 + 0.24 * ripple + 0.3 * flow + 0.12 * Math.sin(271 * r.u + age * 2));
       const edge = r.y + r.length * (flow * 0.072 + ripple * 0.025);
       ctx.globalAlpha = level * r.weight * (0.69 + 0.31 * Math.cos(r.u * 170 - age * 2.7 + 3 * ripple));
-      ctx.drawImage(ray, r.x, edge - length * 0.87, r.width, length);
+      ctx.drawImage(ray, r.x - r.width / 2, edge - length * 0.87, r.width, length);
     }
     ctx.restore();
   }
   // Spiral the points onto the four rails. A point's path is a function of
   // scroll position, so a direction change retraces exactly the same curve.
-  const sparks = Array.from({ length: 384 }, (_, i) => ({
-    side: i % 4,
-    u: (i * 0.61803399) % 1,
-    depth: Math.random(),
-    reach: random(0.16, 1.04),
-    size: random(0.55, 2.2),
-    tint: ['#adfbf2', '#ffdab5', '#b5c6ff', '#9dcfff', '#85ffcb'][i % 5],
-  }));
+  // Group the 384 spark trails by tint and stroke weight. A whole group can
+  // share one canvas path while each point follows its own trajectory.
+  const sparkGroups = ['#adfbf2', '#ffdab5', '#b5c6ff', '#9dcfff', '#85ffcb'].flatMap((tint) =>
+    [0.43, 0.75, 1.05].map((weight) => ({ tint, weight, points: [] })),
+  );
+  for (let i = 0; i < 384; i++) {
+    const group = sparkGroups[i % sparkGroups.length];
+    group.points.push({
+      side: i % 4,
+      u: (i * 0.61803399) % 1,
+      depth: Math.random(),
+      reach: random(0.16, 1.04),
+      size: group.weight / 0.54 + random(-0.23, 0.23),
+    });
+  }
   // Batch the 180 graduated marks into two strokes with fixed unit vectors.
   const graduations = [[], []];
   for (let i = 0; i < 180; i++) {
@@ -354,28 +375,32 @@
         ctx.rotate(tau / 3);
       }
       ctx.restore();
-      for (const s of sparks) {
-        const f = 1 - smooth(0.18 + 0.27 * s.depth, 0.72 + 0.15 * s.depth, p);
-        const side = s.side;
-        const tx = (side < 2 ? side - 0.5 : s.u - 0.5) * (width + 16);
-        const ty = (side >= 2 ? side - 2.5 : s.u - 0.5) * (height + 16);
-        const angle = f * 0.51 * s.depth;
-        const zoom = 1 + f * (s.reach * 1.64);
-        const cos = zoom * Math.cos(angle),
-          sin = zoom * Math.sin(angle);
-        const X = tx * cos - ty * sin,
-          Y = ty * cos + tx * sin;
-        if (X < -cx - 32 || X > w - cx + 32 || Y < -cy - 32 || Y > h - cy + 32) continue;
-        if (Math.abs(X) < width / 2 && Math.abs(Y) < height / 2) continue;
-        const length = 0.15 * f * (1 - f) * s.reach;
-        ctx.globalAlpha = exposure * (0.39 + 0.53 * s.depth);
-        ctx.strokeStyle = ctx.fillStyle = s.tint;
-        ctx.lineWidth = s.size * 0.54;
+      for (const { points, tint, weight } of sparkGroups) {
+        ctx.strokeStyle = ctx.fillStyle = tint;
+        ctx.lineWidth = weight;
         ctx.beginPath();
-        ctx.moveTo(X, Y);
-        ctx.lineTo(X + length * (X - Y * 0.45), Y + length * (Y + X * 0.45));
+        for (const s of points) {
+          const f = 1 - smooth(0.18 + 0.27 * s.depth, 0.72 + 0.15 * s.depth, p);
+          const side = s.side;
+          const tx = (side < 2 ? side - 0.5 : s.u - 0.5) * (width + 16);
+          const ty = (side >= 2 ? side - 2.5 : s.u - 0.5) * (height + 16);
+          const angle = f * 0.51 * s.depth;
+          const zoom = 1 + f * (s.reach * 1.64);
+          const cos = zoom * Math.cos(angle),
+            sin = zoom * Math.sin(angle);
+          const X = tx * cos - ty * sin,
+            Y = ty * cos + tx * sin;
+          if (X < -cx - 32 || X > w - cx + 32 || Y < -cy - 32 || Y > h - cy + 32) continue;
+          if (Math.abs(X) < width / 2 && Math.abs(Y) < height / 2) continue;
+          ctx.globalAlpha = exposure * (0.39 + 0.53 * s.depth);
+          ctx.fillRect(X - 1, Y - 1, s.size, s.size);
+          if (f === 0 || f === 1) continue;
+          const length = 0.15 * f * (1 - f) * s.reach;
+          ctx.moveTo(X, Y);
+          ctx.lineTo(X + length * (X - Y * 0.45), Y + length * (Y + X * 0.45));
+        }
+        ctx.globalAlpha = exposure * 0.66;
         ctx.stroke();
-        ctx.fillRect(X - 1, Y - 1, s.size, s.size);
       }
     }
     const lock = smooth(0.18, 0.56, p);
@@ -465,7 +490,7 @@
       const shine = inFrame ? 1 - smooth(0.065, 0.24, p) : 1;
       if (!shine) continue;
       const flicker = (1 + Math.sin(star.phase + star.rate * age)) * 0.5;
-      const sky = y < h * (0.6 - (0.32 * x) / w);
+      const sky = y < h * (current === 0 ? 0.64 : 0.16) && current !== 1;
       const dist = drift > 0.01 ? Math.hypot(x - pointer.x, y - pointer.y) : Infinity;
       const pull = Math.max(0, 1 - dist / 155) * drift;
       if (pull > 0.08) near.push({ x, y, pull });
@@ -497,7 +522,7 @@
         ctx.stroke();
       }
     }
-    if (age > nextMeteor) {
+    if (age > nextMeteor && current !== 1) {
       meteors.push({
         x: random(0.36, 0.8) * w,
         y: random(0.02, 0.16) * h,
@@ -527,12 +552,15 @@
     meteors.push({ x: e.clientX + length * 0.28, y: y - length * 0.146, start: age, length });
   });
   hero.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || e.target.closest('a,button')) {
+    if (e.pointerType !== 'mouse' || shot.progress >= 0.15 || !canMove() || e.target.closest('a,button')) {
       pointer.inside = false;
       return;
     }
     pointer.x = e.clientX;
-    pointer.y = e.clientY - hero.getBoundingClientRect().top;
+    // The animated cover is pinned to the viewport until the portrait lands.
+    pointer.y = document.documentElement.classList.contains('journey')
+      ? e.clientY
+      : e.clientY - hero.getBoundingClientRect().top;
     pointer.inside = true;
   });
   hero.addEventListener('pointerleave', () => {

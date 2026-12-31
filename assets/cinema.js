@@ -10,7 +10,8 @@ const journey = (() => {
     controls = $('.hero-controls');
   const about = $('#about'),
     portrait = $('.portrait-frame'),
-    duplicate = $('.develop');
+    duplicate = $('.develop'),
+    exposure = duplicate.querySelector('img');
   const portraitImage = portrait.querySelector('img');
   const caption = $('.portrait figcaption'),
     bio = $('.about-copy');
@@ -43,9 +44,13 @@ const journey = (() => {
   const frame = { progress: 0, x: 0, y: 0, w: 0, h: 0, wipe: 0 };
   const touched = new Map();
   function style(el, prop, value) {
-    if (!touched.has(el)) touched.set(el, new Set());
-    touched.get(el).add(prop);
-    if (el.style[prop] !== value) el.style[prop] = value;
+    // CSSOM normalizes decimals and whitespace. Compare our original values
+    // to avoid parsing the same transform again on a stationary layer.
+    if (!touched.has(el)) touched.set(el, new Map());
+    const props = touched.get(el);
+    if (props.get(prop) === value) return;
+    props.set(prop, value);
+    el.style[prop] = value;
   }
   function move(el, transform, opacity = 1) {
     style(el, 'transform', transform);
@@ -162,7 +167,9 @@ const journey = (() => {
       trailH: closing.offsetHeight,
     };
     dirtyTrails = true;
-    style(duplicate, 'width', box.width + 'px');
+    // The leading edge tilts by 20% of the portrait's width.
+    style(duplicate, 'width', 1.2 * box.width + 'px');
+    style(exposure, 'width', box.width + 'px');
     style(duplicate, 'height', box.height + 'px');
     dirty = false;
   }
@@ -178,7 +185,7 @@ const journey = (() => {
   }
   // Pin the scenery until the exposure and the actual portrait coincide.
   function focusShot(p, target) {
-    const { W, H, heroHeight, px, py, pw, ph, end, narrow } = dims;
+    const { W, H, heroHeight, px, py, pw, ph, end } = dims;
     const exit = smooth(0.015, 0.39, p);
     move(copy, shift(0, -exit * H * 0.135) + ' scale(' + (1 - 0.08 * exit) + ')', 1 - exit);
     const hide = smooth(0.005, 0.19, p);
@@ -187,7 +194,8 @@ const journey = (() => {
     inert(controls, p > 0.18);
     const handoff = p >= 1;
     style(portraitImage, 'opacity', handoff ? '1' : '0');
-    portrait.parentElement.style.setProperty('--brackets', handoff ? '1' : '0');
+    if (handoff !== (frame.progress >= 1))
+      portrait.parentElement.style.setProperty('--brackets', handoff ? '1' : '0');
     move(caption, shift(0, 12 * (1 - smooth(0.9, 1, p))), smooth(0.9, 1, p));
     style(viewport, 'opacity', handoff ? '0' : '1');
     frame.progress = p;
@@ -205,30 +213,34 @@ const journey = (() => {
     const wipe = smooth(0.57, 0.845, p);
     Object.assign(frame, { x, y: top, w, h, wipe });
     if (!p) {
-      style(viewport, 'clipPath', 'none');
+      style(viewport, 'transform', 'none');
       style(landscape, 'transform', 'none');
       style(duplicate, 'visibility', 'hidden');
       return;
     }
-    style(
-      viewport,
-      'clipPath',
-      'inset(' + top + 'px ' + (W - w - x) + 'px ' + (heroHeight - top - h) + 'px ' + x + 'px)',
-    );
-    // Preserve aspect ratio while panning towards the landmark.
-    const scale = Math.max(w / W, h / heroHeight);
-    const sx = x - (W * scale - w) * (narrow ? 0.58 : 0.81),
-      sy = top - (heroHeight * scale - h) * 0.69;
-    style(landscape, 'transform', shift(sx, sy) + ' scale(' + scale + ')');
+    // Move a fixed overflow window on the compositor. Compensate for its
+    // unequal X and Y scales so both photographs retain their aspect ratio.
+    const sx = w / W,
+      sy = h / heroHeight;
+    style(viewport, 'transform', shift(x, top) + ' scale(' + sx + ',' + sy + ')');
+    const fit = (width, height, scale, fx, fy) =>
+      shift(((w - width) * fx) / sx, ((h - height) * fy) / sy) +
+      ' scale(' + scale / sx + ',' + scale / sy + ')';
+    const scale = Math.max(sx, sy);
+    style(landscape, 'transform', fit(W * scale, heroHeight * scale, scale, 0.58, 0.69));
     style(duplicate, 'visibility', wipe ? 'visible' : 'hidden');
     if (!wipe) return;
     const cut = Math.max(w / pw, h / ph),
       dw = pw * cut,
       dh = ph * cut;
     Object.assign(frame, { dw, dh });
-    move(duplicate, shift(cx - dw / 2, cy - dh / 2) + ' scale(' + cut + ')');
-    const edge = 120 * wipe - 10;
-    style(duplicate, 'clipPath', 'polygon(0 0,' + (edge + 10) + '% 0,' + (edge - 10) + '% 100%,0 100%)');
+    // Slide a tilted overflow window across the picture. The inverse transform
+    // on the child holds the image still while the diagonal crosses it.
+    const skew = (0.2 * pw) / ph,
+      travel = (1 - wipe) * 1.2 * pw;
+    const shear = (k, dx) => ' matrix(1,0,' + k + ',1,' + dx + ',0)';
+    move(duplicate, fit(dw, dh, cut, 0.5, 0.5) + shear(-skew, -travel));
+    style(exposure, 'transform', shear(skew, travel));
   }
   function album(distance) {
     const { H, W, narrow } = dims;
@@ -361,12 +373,16 @@ const journey = (() => {
     if (refresh) measure(target);
     const { H, end } = dims;
     const delta = target - y;
-    const dt = Math.min(40, Math.max(1, now - previous));
+    // A wheel notch after a pause starts with one frame of easing. Idle
+    // time should not count as time spent moving towards this new target.
+    const elapsed = now - previous;
+    const dt = elapsed > 80 ? 1000 / 60 : Math.min(40, Math.max(1, elapsed));
     previous = now;
     // Touch scrolling already carries momentum. Ease wheel steps with a
     // bounded, continuous lag that falls away on long jumps or anchor links.
     const gap = Math.abs(delta);
-    const lag = Math.min(gap * Math.exp(-dt / 37), H * 0.032) * (1 - smooth(0.15, 0.55, gap / H));
+    const limit = H * lerp(0.08, 0.032, smooth(0.55, 0.9, target / end));
+    const lag = Math.min(gap * Math.exp(-dt / 37), limit) * (1 - smooth(0.15, 0.55, gap / H));
     y = touch.matches || lag < 0.4 ? target : target - Math.sign(delta) * lag;
     const p = clamp(y / end);
     if (p !== frame.progress || refresh) {
@@ -431,7 +447,9 @@ const journey = (() => {
       cancelAnimationFrame(tick);
       tick = 0;
       preload.disconnect();
-      for (const [el, props] of touched) for (const prop of props) el.style[prop] = '';
+      for (const [el, props] of touched) for (const prop of props.keys()) el.style[prop] = '';
+      touched.clear();
+      portrait.parentElement.style.removeProperty('--brackets');
       for (const el of [copy, controls]) inert(el, false);
       ctx?.clearRect(0, 0, trails.width, trails.height);
       frame.progress = 0;

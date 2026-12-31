@@ -1,4 +1,4 @@
-/* A full-height cover. Keep the horizon and figure in frame even on very wide screens. */
+/* Keep the light and its reflection in frame on wide screens. */
 .hero {
   position: relative;
   isolation: isolate;
@@ -25,8 +25,14 @@
 }
 .scene {
   object-fit: cover;
-  object-position: 62% 65%;
+  object-position: 53% 75%;
   opacity: 0;
+}
+.scenery picture:nth-child(2) .scene {
+  object-position: 51% 42%;
+}
+.scenery picture:nth-child(3) .scene {
+  object-position: 52% 40%;
 }
 .scene.current,
 .scene.backdrop {
@@ -41,8 +47,8 @@
   z-index: 2;
   content: '';
   background:
-    linear-gradient(180deg, rgba(2, 10, 23, 0.42), transparent 19%, transparent 65%, rgba(2, 9, 18, 0.6)),
-    linear-gradient(90deg, rgba(1, 9, 21, 0.46), rgba(0, 10, 26, 0.24) 32%, transparent 68%);
+    linear-gradient(180deg, rgba(2, 10, 23, 0.75), transparent 25%, transparent 72%, rgba(2, 9, 18, 0.78)),
+    linear-gradient(90deg, rgba(1, 9, 21, 0.74), rgba(0, 10, 26, 0.5) 36%, transparent 66%);
 }
 .sky {
   z-index: -1;
@@ -236,7 +242,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .hero-copy > * {
-    animation: reveal 0.96s var(--ease) both;
+    animation: reveal 0.96s var(--ease) backwards;
   }
   .hero-copy h1 {
     animation-delay: 0.07s;
@@ -249,6 +255,33 @@
   }
   .hero-controls > * {
     animation: fade-in 0.92s ease 0.3s backwards;
+  }
+}
+/* The cover fills a large display even when the reading column stops growing. */
+@media (min-width: 1600px) and (min-aspect-ratio: 7/6) {
+  .home-page .header-inner,
+  .hero-controls {
+    width: min(100% - 2 * var(--gutter), max(1850px, 86%));
+  }
+  .hero-content {
+    width: max(1330px, 76%);
+  }
+  .hero h1 {
+    font-size: min(9vw, max(10.8rem, 18svh), 17rem);
+  }
+  .hero .name-native {
+    font-size: clamp(1.38rem, 1.2vw, 2.15rem);
+  }
+  .hero .motto {
+    font-size: min(2.53vw, 4.65rem);
+  }
+  .hero .motto:lang(zh-CN) {
+    font-size: min(1.9vw, 3.4rem);
+  }
+  .hero-actions .button {
+    min-height: clamp(54px, 2.75vw, 82px);
+    font-size: clamp(0.95rem, 0.8vw, 1.4rem);
+    padding-inline: 1.7em;
   }
 }
 @media (min-aspect-ratio: 22/10) {
@@ -268,9 +301,6 @@
     background:
       linear-gradient(180deg, #0210257a 0%, #05142955 45%, transparent 72%, #020814a8),
       linear-gradient(90deg, #00132969, transparent 88%);
-  }
-  .scene {
-    object-position: 73% center;
   }
 }
 @media (max-width: 800px) {
@@ -320,18 +350,6 @@
   .hero-content {
     align-self: start;
     padding-block: clamp(125px, 21svh, 240px) 136px;
-  }
-  .scene {
-    object-position: 76% center;
-  }
-  .scenery picture:first-child .scene {
-    object-position: 77% center;
-  }
-  .scenery picture:nth-child(2) .scene {
-    object-position: 70% center;
-  }
-  .scenery picture:nth-child(3) .scene {
-    object-position: 72% center;
   }
   .scenery:after {
     background:

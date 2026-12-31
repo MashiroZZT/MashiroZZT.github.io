@@ -6,9 +6,27 @@
   z-index: -2;
   pointer-events: none;
 }
+.journey .site-header,
 .journey .site-header.scrolled {
-  background-color: #060e19f5;
+  isolation: isolate;
+  background: transparent;
   backdrop-filter: none;
+  transition: none;
+}
+.journey .site-header:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #060e19f5;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.journey .site-header.scrolled:before {
+  opacity: 1;
+}
+.journey .read-progress {
+  will-change: transform;
 }
 /* Keep the fixed navigation out of the page's layout during scroll. */
 .journey .header-inner {
@@ -22,6 +40,9 @@
   background-color: #091a3270;
 }
 @media (max-width: 800px) {
+  .journey.menu-open .site-header {
+    background: var(--night);
+  }
   .journey .header-inner {
     height: 64px;
   }
@@ -30,19 +51,30 @@
     height: calc(100dvh - 64px);
   }
 }
+/* Keep the name and its soft shadow in one texture as the cover recedes. */
+.journey .hero-copy,
+.journey .hero-controls,
+.journey .about-copy,
+.journey .portrait figcaption {
+  will-change: transform, opacity;
+}
 .journey .viewfinder {
-  will-change: clip-path;
+  transform-origin: top left;
+  will-change: transform;
 }
 @media (max-aspect-ratio: 4/5) {
-  .hero .scenery picture:nth-child(n) .scene {
-    object-position: center 65%;
+  .hero .scenery picture .scene {
+    object-position: 50% 65%;
+  }
+  .hero .scenery picture:nth-child(3) .scene {
+    object-position: 5% 55%;
   }
   .hero .hero-content {
     padding-top: clamp(110px, 18svh, 225px);
   }
   .hero .scenery:after {
     background:
-      linear-gradient(180deg, #04112677, #02112942 30%, #03112647 45%, transparent 65%, #020815b8),
+      linear-gradient(180deg, #041126a3, #02112975 30%, #03112652 45%, transparent 65%, #020815b8),
       linear-gradient(105deg, #03112462, transparent 80%);
   }
 }
@@ -102,11 +134,15 @@
   display: block;
   top: 0;
   left: 0;
+  overflow: hidden;
   transform-origin: top left;
+  will-change: transform;
   opacity: 0;
   pointer-events: none;
 }
 .develop img {
+  transform-origin: top left;
+  will-change: transform;
   height: 100%;
   object-fit: cover;
   object-position: 34% center;
@@ -378,5 +414,7 @@
   visibility: hidden;
 }
 .journey .portrait:before {
+  filter: none;
+  background: radial-gradient(ellipse at 60% 60%, #14424e61, #0c273939 48%, transparent 72%);
   opacity: var(--brackets, 0);
 }
