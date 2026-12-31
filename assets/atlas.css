@@ -121,6 +121,28 @@
   position: relative;
   overflow: hidden;
 }
+/* The active projection remains in flow. Its inert counterpart is kept
+   underneath for just the portion where points meet the SVG coast. */
+.is-projecting > :is(.map-stage, .earth-view)[hidden] {
+  display: block !important;
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+.is-projecting .earth-view {
+  z-index: 1;
+}
+.is-projecting .map-stage {
+  will-change: opacity;
+}
+.is-projecting .atlas-view-controls {
+  position: relative;
+  z-index: 2;
+}
+.is-projecting .earth-label,
+.is-projecting .atlas-tooltip {
+  pointer-events: none;
+}
 .map-stage {
   overflow: hidden;
   position: relative;
@@ -281,6 +303,9 @@
 .flight-beacon {
   fill: #effffb;
   animation: fly 2.4s ease-in-out both 2;
+}
+:is(.pause-traces, .is-projecting) :is(.marker-halo, .flight-route, .flight-beacon) {
+  animation-play-state: paused;
 }
 @keyframes trace {
   from {

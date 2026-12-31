@@ -1,0 +1,113 @@
+/* The page and the photograph share one frame throughout the transition. */
+html:has(.viewer[open].overlay-scrollbar) {
+  scrollbar-gutter: auto;
+}
+dialog.viewer[open] {
+  animation: none;
+  background: transparent;
+  grid-template-columns: minmax(0, 1fr);
+}
+.viewer::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.viewer-veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 38%, #101e2d, #030913 80%);
+  pointer-events: none;
+}
+.viewer-origin > * {
+  visibility: hidden;
+}
+.viewer-main {
+  min-width: 0;
+}
+.viewer-main .round {
+  z-index: 3;
+}
+.viewer-stage {
+  position: relative;
+  min-width: 0;
+  overflow: clip;
+  container-type: size;
+  -webkit-user-select: none;
+}
+.viewer-stage.flying {
+  overflow: visible;
+  z-index: 2;
+}
+.viewer-stage img {
+  position: relative;
+}
+.viewer-layer {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+.viewer-stage.swiping img,
+.viewer-stage.departing .viewer-layer {
+  z-index: 1;
+  box-shadow: 0 10px 40px #03091369;
+}
+/* Reserve the final image rectangle even while a JPEG is being decoded. */
+@supports (width: 1cqh) {
+  .viewer-stage:not(.enlarged) :is(img, .viewer-layer) {
+    width: min(100%, var(--native), calc(100cqh * var(--aspect)));
+    aspect-ratio: var(--aspect);
+    height: auto;
+  }
+}
+.viewer-stage.swiping,
+.viewer-stage.swiping img {
+  cursor: grabbing;
+}
+.viewer-stage.swiping :is(img, .viewer-layer) {
+  will-change: transform, opacity;
+}
+.viewer-head > :is(button, a):focus-visible,
+.viewer-main .round:focus-visible {
+  outline-offset: 2px;
+}
+.viewer-count {
+  font-variant-numeric: tabular-nums;
+}
+.filmstrip button {
+  transform: scale(0.92);
+  transition:
+    transform 0.4s var(--ease),
+    border-color 0.25s,
+    opacity 0.25s;
+}
+.filmstrip button[aria-current],
+.filmstrip button:is(:hover, :focus-visible) {
+  transform: none;
+}
+.viewer-head .playing {
+  color: var(--accent);
+}
+.viewer-main .round .icon {
+  transition: translate 0.32s var(--ease);
+}
+@media (hover: hover) {
+  .viewer-main .round:hover .icon {
+    translate: 2px 0;
+  }
+  .viewer-main [data-action='previous']:hover .icon {
+    translate: -2px 0;
+  }
+}
+@media (max-width: 380px) {
+  .viewer-caption h3 {
+    font-size: 6.45vw;
+  }
+  .viewer-head {
+    padding-inline: 10px;
+  }
+  .viewer-count {
+    font-size: 0.8rem;
+  }
+}

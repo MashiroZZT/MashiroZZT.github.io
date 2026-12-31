@@ -16,4 +16,4 @@ The flat map uses [GSAP 3.13.0](https://github.com/greensock/GSAP/blob/3.13.0/di
 
 ## Illustrations and photographs
 
-The Lofoten, Seattle and New York cover scenes were generated with OpenAI image generation as illustrations for this website. The [photography collection](../#photography) displays the existing photographs by Zitao Zhang. Campus images have [separate credits and licenses](CAMPUS-CREDITS.md).
+The wide (1672 × 941) and vertical (864 × 1821) illustrations of Lofoten, Seattle and New York were made with OpenAI image generation. The website draws the moving aurora and star trails in a canvas layer. The [photography collection](../#photography) displays the existing photographs by Zitao Zhang. Campus images have [separate credits and licenses](CAMPUS-CREDITS.md).

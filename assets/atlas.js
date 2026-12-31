@@ -38,6 +38,18 @@ const atlas = (() => {
   let globe = null;
   let shownRoutes;
   const globeLabel = earth.querySelector('.earth-label');
+  // Keep the SVG static as it passes through the viewport. The route traces
+  // resume from their own playheads when the page has settled.
+  let flatVisible = false;
+  function syncTraces() {
+    stage.classList.toggle('pause-traces', !flatVisible || !!archive.scrolling?.());
+  }
+  new IntersectionObserver(([entry]) => {
+    flatVisible = entry.isIntersecting;
+    syncTraces();
+  }).observe(stage);
+  window.addEventListener('scroll', syncTraces, { passive: true });
+  document.addEventListener('archive-scrollend', syncTraces);
   function setHints() {
     const onGlobe = stage.hidden;
     chart.querySelector('.hover-hint').textContent = onGlobe
@@ -60,7 +72,9 @@ const atlas = (() => {
         );
   }
   function setRoutes(active) {
-    const key = [stage.hidden, canMove(), all ? 'all' : active?.slug].join('/');
+    // Keep the outgoing SVG intact while its points curl into the globe.
+    if (stage.hidden) return;
+    const key = [canMove(), all ? 'all' : active?.slug].join('/');
     if (key === shownRoutes) return;
     shownRoutes = key;
     layer.replaceChildren();
@@ -68,7 +82,6 @@ const atlas = (() => {
     places.forEach(({ marker, slug }) =>
       marker.classList.toggle('is-lit', !all && displayed.some((f) => f.to === slug)),
     );
-    if (stage.hidden) return;
     for (const [i, f] of displayed.entries()) {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('class', 'flight-route' + (all ? ' network' : ''));
@@ -97,8 +110,10 @@ const atlas = (() => {
     const r = stage.getBoundingClientRect();
     anchor.hidden = p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom;
     const margin = tooltip.offsetWidth / 2 + 8;
-    const x = Math.max(margin, Math.min(p.x - r.left, r.width - margin));
-    const y = p.y - r.top;
+    // Screen coordinates include the chapter's scale on scroll.
+    const localX = ((p.x - r.left) * stage.offsetWidth) / r.width;
+    const x = Math.max(margin, Math.min(localX, stage.offsetWidth - margin));
+    const y = ((p.y - r.top) * stage.offsetHeight) / r.height;
     tooltip.classList.toggle('below', y < 56);
     anchor.style.transform = 'translate(' + (x + stage.scrollLeft) + 'px,' + (y < 56 ? y + 60 : y - 17) + 'px)';
   }
@@ -140,7 +155,7 @@ const atlas = (() => {
     update();
   }
   function hover(place) {
-    if (place === hovered) return;
+    if (place === hovered || globe?.projecting) return;
     hovered = place;
     update();
   }
@@ -194,16 +209,19 @@ const atlas = (() => {
     update();
   });
 
-  function switchMode(useGlobe) {
+  function switchMode(useGlobe, animate = true) {
+    if (stage.hidden === useGlobe) return;
     hovered = null;
+    // Inactive controls stay out of the focus order, including during the fold.
+    stage.inert = useGlobe;
+    earth.inert = !useGlobe;
     stage.hidden = useGlobe;
     earth.hidden = !useGlobe;
+    globe.setProjection(useGlobe, selected, animate && canMove() && !document.hidden);
     setHints();
     modes[0].setAttribute('aria-pressed', String(!useGlobe));
     modes[1].setAttribute('aria-pressed', String(useGlobe));
-    if (useGlobe) globe.show(selected);
-    else {
-      globe.hide();
+    if (!useGlobe) {
       stage.dispatchEvent(new Event('atlasshow'));
       if (selected) locate(selected);
     }
@@ -305,7 +323,7 @@ const atlas = (() => {
     attach(controller) {
       globe = controller;
       modes[1].hidden = false;
-      if (matchMedia('(max-width: 760px)').matches) switchMode(true);
+      if (matchMedia('(max-width: 760px)').matches) switchMode(true, false);
     },
   };
 })();

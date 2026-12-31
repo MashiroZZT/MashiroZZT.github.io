@@ -23,23 +23,22 @@
   height: 100%;
   pointer-events: none;
 }
-.scenery {
-  z-index: -2;
-}
 .scene {
   object-fit: cover;
   object-position: 62% 65%;
   opacity: 0;
-  transition:
-    opacity 1.05s ease,
-    scale 1.65s var(--ease);
-  scale: 1.045;
 }
-.scene.current {
+.scene.current,
+.scene.backdrop {
   opacity: 1;
-  scale: 1;
+}
+.scene.incoming {
+  z-index: 1;
+  mask-size: 365% 100%;
+  mask-repeat: no-repeat;
 }
 .scenery:after {
+  z-index: 2;
   content: '';
   background:
     linear-gradient(180deg, rgba(2, 10, 23, 0.42), transparent 19%, transparent 65%, rgba(2, 9, 18, 0.6)),
@@ -248,8 +247,8 @@
   .hero-actions {
     animation-delay: 0.21s;
   }
-  .hero-controls {
-    animation: fade-in 0.92s ease 0.3s both;
+  .hero-controls > * {
+    animation: fade-in 0.92s ease 0.3s backwards;
   }
 }
 @media (min-aspect-ratio: 22/10) {
@@ -325,13 +324,13 @@
   .scene {
     object-position: 76% center;
   }
-  .scene:first-child {
+  .scenery picture:first-child .scene {
     object-position: 77% center;
   }
-  .scene:nth-child(2) {
+  .scenery picture:nth-child(2) .scene {
     object-position: 70% center;
   }
-  .scene:nth-child(3) {
+  .scenery picture:nth-child(3) .scene {
     object-position: 72% center;
   }
   .scenery:after {
@@ -625,10 +624,12 @@ details[open] > summary .icon:last-child {
 .selected-photos .travel-photo:first-child {
   grid-column: 1/-1;
 }
-.selected-photos .travel-photo:first-child img {
-  aspect-ratio: 1.86;
-  object-fit: cover;
-  object-position: 50% 75%;
+@media (min-width: 741px) {
+  .selected-photos .travel-photo:first-child img {
+    aspect-ratio: 1.86;
+    object-fit: cover;
+    object-position: 50% 75%;
+  }
 }
 .selected-photos .travel-photo:nth-child(2) {
   width: 92%;
@@ -678,15 +679,19 @@ details[open] > summary .icon:last-child {
 .remaining-photos .travel-photo {
   grid-column: span 4;
 }
-.remaining-photos .travel-photo img {
-  aspect-ratio: 0.75;
-  object-fit: cover;
+@media (min-width: 741px) {
+  .remaining-photos .travel-photo img {
+    aspect-ratio: 0.75;
+    object-fit: cover;
+  }
 }
 .remaining-photos .travel-photo:is(:first-child, :nth-child(3)) {
   grid-column: span 8;
 }
-.remaining-photos .travel-photo:is(:first-child, :nth-child(3)) img {
-  aspect-ratio: 1.56;
+@media (min-width: 741px) {
+  .remaining-photos .travel-photo:is(:first-child, :nth-child(3)) img {
+    aspect-ratio: 1.56;
+  }
 }
 .remaining-photos .travel-photo:nth-child(n + 5) {
   grid-column: span 3;
@@ -694,8 +699,10 @@ details[open] > summary .icon:last-child {
 .remaining-photos .travel-photo:nth-child(5) {
   grid-column: span 6;
 }
-.remaining-photos .travel-photo:nth-child(5) img {
-  aspect-ratio: 1.58;
+@media (min-width: 741px) {
+  .remaining-photos .travel-photo:nth-child(5) img {
+    aspect-ratio: 1.58;
+  }
 }
 .closing {
   display: grid;
@@ -814,10 +821,6 @@ details[open] > summary .icon:last-child {
     width: 100%;
     grid-column: auto;
     grid-row: auto;
-  }
-  .selected-photos .travel-photo:nth-child(n) img,
-  .remaining-photos .travel-photo:nth-child(n) img {
-    aspect-ratio: auto;
   }
 }
 @media (max-width: 580px) {

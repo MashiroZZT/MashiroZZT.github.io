@@ -4,6 +4,9 @@
   const world = svg?.querySelector('.atlas-world'),
     controls = document.querySelector('.atlas-view-controls');
   if (!world || !controls || !window.gsap) return;
+  const scaleLabel = controls.querySelector('.atlas-scale');
+  const zoomOut = controls.querySelector('[data-map-view="out"]');
+  const zoomIn = controls.querySelector('[data-map-view="in"]');
   const W = 1240,
     H = 700,
     MIN = 1,
@@ -23,11 +26,13 @@
           listeners.push(() => el.removeEventListener(name, fn, options));
         };
         const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-        const local = (x, y) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse());
+        const local = (x, y, inverse = svg.getScreenCTM().inverse()) =>
+          new DOMPoint(x, y).matrixTransform(inverse);
         const bounds = () => {
           const r = stage.getBoundingClientRect(),
-            s = svg.getBoundingClientRect();
-          return { a: local(r.left, s.top), b: local(r.right, s.bottom) };
+            s = svg.getBoundingClientRect(),
+            inverse = svg.getScreenCTM().inverse();
+          return { a: local(r.left, s.top, inverse), b: local(r.right, s.bottom, inverse) };
         };
         const constrain = (state) => {
           if (stage.hidden) return state;
@@ -45,11 +50,12 @@
         const render = () => {
           world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
           stage.classList.toggle('is-zoomed', view.k > 1.001);
-          svg.dataset.viewScale = String(view.k);
+          if (svg.dataset.viewScale !== String(view.k)) svg.dataset.viewScale = String(view.k);
           if (stage.hidden) return;
-          controls.querySelector('.atlas-scale').value = `${Math.round(view.k * 100)}%`;
-          controls.querySelector('[data-map-view="out"]').disabled = view.k <= MIN + 0.001;
-          controls.querySelector('[data-map-view="in"]').disabled = view.k >= MAX - 0.001;
+          const label = `${Math.round(view.k * 100)}%`;
+          if (scaleLabel.value !== label) scaleLabel.value = label;
+          zoomOut.toggleAttribute('disabled', view.k <= MIN + 0.001);
+          zoomIn.toggleAttribute('disabled', view.k >= MAX - 0.001);
           stage.dispatchEvent(new Event('atlasviewchange'));
         };
         const schedule = () => {
@@ -83,22 +89,33 @@
           stage.scrollLeft = 0;
           move({ k: 1, x: 0, y: 0 });
         };
-        // Don't intercept a trackpad scroll that began outside the map.
-        let lastScroll = -Infinity;
+        // Let the page keep scrolling when the map passes beneath a stationary
+        // pointer. A deliberate move over the map arms wheel zoom again.
+        let lastScroll = -Infinity,
+          wheelReady = false;
         on(
           window,
           'scroll',
           () => {
             lastScroll = performance.now();
+            wheelReady = false;
           },
           { passive: true },
         );
+        on(svg, 'pointerleave', () => {
+          wheelReady = false;
+        });
         on(
           svg,
           'wheel',
           (e) => {
-            if (!e.ctrlKey && performance.now() - lastScroll < 260) return;
             if (gesture || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
+            if (!e.ctrlKey) {
+              if (!wheelReady || performance.now() - lastScroll < 300) return;
+              const rect = stage.getBoundingClientRect();
+              const visible = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
+              if (visible < 0.75 * Math.min(innerHeight, rect.height)) return;
+            }
             const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1);
             const k = clamp(
               target.k * Math.exp(-clamp(dy, -180, 180) * (e.ctrlKey ? 0.005 : 0.0018)),
@@ -108,6 +125,7 @@
             // Do not trap page scrolling at the zoom limits. The listener exists only on the SVG.
             if (Math.abs(k - target.k) < 0.0001) return;
             e.preventDefault();
+            stage.dispatchEvent(new Event('atlasgesturestart'));
             zoom(k, local(e.clientX, e.clientY));
           },
           { passive: false },
@@ -163,10 +181,11 @@
           }
         });
         on(svg, 'pointermove', (e) => {
+          if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) wheelReady = true;
           const point = pointers.get(e.pointerId);
           if (!point) return;
           const previousX = point.x,
-            before = local(point.x, point.y);
+            previousY = point.y;
           point.x = e.clientX;
           point.y = e.clientY;
           if (pointers.size >= 2) {
@@ -193,7 +212,10 @@
           }
           if (gesture?.type === 'pan') {
             e.preventDefault();
-            const p = local(point.x, point.y);
+            // A vertical page swipe needs no SVG layout measurement.
+            const inverse = svg.getScreenCTM().inverse();
+            const before = local(previousX, previousY, inverse);
+            const p = local(point.x, point.y, inverse);
             move({ ...view, x: view.x + p.x - before.x, y: view.y + p.y - before.y }, false);
           }
           if (gesture?.type === 'native') {

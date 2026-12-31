@@ -1,0 +1,469 @@
+/* Derive each scene from the current scroll position so it also works in
+   reverse. The browser keeps control of scrolling, anchors and history. */
+const journey = (() => {
+  const $ = (s) => document.querySelector(s),
+    root = document.documentElement;
+  const hero = $('.hero'),
+    viewport = $('.viewfinder'),
+    landscape = $('.scenery');
+  const copy = $('.hero-content'),
+    controls = $('.hero-controls');
+  const about = $('#about'),
+    portrait = $('.portrait-frame'),
+    duplicate = $('.develop');
+  const portraitImage = portrait.querySelector('img');
+  const caption = $('.portrait figcaption'),
+    bio = $('.about-copy');
+  const chapters = $('.chapters'),
+    cards = [...chapters.querySelectorAll('article')];
+  const arc = $('.flight-line'),
+    line = arc.querySelector('path'),
+    plane = arc.querySelector('g');
+  const earth = $('.world-chart'),
+    darkroom = $('.darkroom'),
+    stage = $('.print-stage'),
+    prints = $('.prints');
+  const title = $('.print-stage .section-heading'),
+    firstPrint = $('.selected-photos .travel-photo');
+  const closing = $('.closing');
+  const closingText = closing.querySelector('.wrap');
+  const touch = matchMedia('(pointer: coarse)');
+  const entrance = [
+    $('#education .section-heading'),
+    $('#world .section-heading'),
+    ...document.querySelectorAll('.selected-photos .travel-photo:not(:first-child)'),
+  ];
+  const clamp = (t) => Math.min(1, Math.max(0, t)),
+    lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, n) => {
+    const t = clamp((n - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  };
+  const shift = (x, y) => 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0)';
+  const frame = { progress: 0, x: 0, y: 0, w: 0, h: 0, wipe: 0 };
+  const touched = new Map();
+  function style(el, prop, value) {
+    if (!touched.has(el)) touched.set(el, new Set());
+    touched.get(el).add(prop);
+    if (el.style[prop] !== value) el.style[prop] = value;
+  }
+  function move(el, transform, opacity = 1) {
+    style(el, 'transform', transform);
+    style(el, 'opacity', opacity.toFixed(3));
+  }
+  function inert(el, value) {
+    if (el.inert !== value) el.inert = value;
+  }
+  // Give the moving gloss its own layer. Updating a style inherited by the
+  // whole article would invalidate the text and image on every frame.
+  const glints = cards.map((card) => {
+    const layer = document.createElement('div');
+    layer.className = 'glint';
+    layer.setAttribute('aria-hidden', 'true');
+    card.querySelector('.campus').append(layer);
+    return layer;
+  });
+  const photos = [...document.querySelectorAll('.photo-link img')];
+  // Six prints use the files in the collection and only load near this chapter.
+  const leaves = [4, 1, 6, 2, 5, 8]
+    .filter((i) => photos[i])
+    .map((i) => {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.dataset.source = photos[i].src;
+      img.onload = () => img.classList.add('printed');
+      prints.append(img);
+      return img;
+    });
+  const preload = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting || !archive.canMove()) return;
+      // Avoid asking a phone to decode six full photographs in the same frame.
+      const queue = leaves.filter((img) => !img.hasAttribute('src'));
+      async function loadPrints() {
+        while (queue.length && active) {
+          const img = queue.shift();
+          img.src = img.dataset.source;
+          try {
+            await img.decode();
+          } catch {
+            /* A failed print must not block the rest. */
+          }
+        }
+      }
+      loadPrints();
+      loadPrints();
+      preload.disconnect();
+    },
+    { rootMargin: '200% 0px' },
+  );
+  const trails = document.createElement('canvas');
+  trails.className = 'trails';
+  trails.setAttribute('aria-hidden', 'true');
+  closing.prepend(trails);
+  const ctx = trails.getContext('2d');
+  // Batch arcs by color and brightness. The tips keep fixed local coordinates
+  // while the canvas transform turns all the trails around the pole together.
+  const colors = ['#77c3ff', '#96fbe4', '#f8e3bf', '#c7d5ff'];
+  const sky = Array.from({ length: 16 }, (_, i) => ({
+    color: colors[i % 4],
+    alpha: 0.17 + 0.13 * Math.floor(i / 4),
+    stars: [],
+  }));
+  for (let i = 0; i < 315; i++) {
+    const theta = i * 2.39996,
+      radius = 0.04 + Math.random() * 0.95;
+    const group = sky[Math.floor(Math.random() * sky.length)];
+    group.stars.push({
+      theta,
+      radius,
+      span: 0.12 + 0.82 * Math.random(),
+      x: Math.cos(theta) * radius,
+      y: Math.sin(theta) * radius,
+    });
+  }
+  let lastAlbum, lastTrails, lastPostcards, lastGlobe, lastEnter;
+  const reveals = [];
+  let dims,
+    y,
+    previous = 0,
+    tick = 0,
+    dirty = true,
+    dirtyTrails = true,
+    active = false;
+  function offset(el) {
+    // Layout coordinates ignore our own 3D transforms.
+    let top = 0;
+    for (let parent = el; parent; parent = parent.offsetParent) top += parent.offsetTop;
+    return top;
+  }
+  function measure(target) {
+    const H = stage.offsetHeight,
+      W = hero.offsetWidth;
+    const box = portrait.getBoundingClientRect();
+    dims = {
+      H,
+      W,
+      heroHeight: hero.offsetHeight,
+      narrow: W <= 740,
+      end: Math.max(1, offset(about) - Math.max(102, parseFloat(getComputedStyle(root).scrollPaddingTop) + 15)),
+      px: box.left,
+      py: box.top + target,
+      pw: box.width,
+      ph: box.height,
+      bioY: offset(bio),
+      cards: cards.map(offset),
+      heads: entrance.map(offset),
+      earth: offset(earth),
+      dark: offset(darkroom),
+      endY: offset(closing),
+      trailW: closing.offsetWidth,
+      trailH: closing.offsetHeight,
+    };
+    dirtyTrails = true;
+    style(duplicate, 'width', box.width + 'px');
+    style(duplicate, 'height', box.height + 'px');
+    dirty = false;
+  }
+  function sizeTrails() {
+    const dpr = Math.min(2, devicePixelRatio, Math.sqrt(2400000 / (dims.trailW * dims.trailH)));
+    const tw = Math.ceil(dims.trailW * dpr),
+      th = Math.ceil(dims.trailH * dpr);
+    if (trails.width !== tw || trails.height !== th) {
+      trails.width = tw;
+      trails.height = th;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // Pin the scenery until the exposure and the actual portrait coincide.
+  function focusShot(p, target) {
+    const { W, H, heroHeight, px, py, pw, ph, end, narrow } = dims;
+    const exit = smooth(0.015, 0.39, p);
+    move(copy, shift(0, -exit * H * 0.135) + ' scale(' + (1 - 0.08 * exit) + ')', 1 - exit);
+    const hide = smooth(0.005, 0.19, p);
+    move(controls, shift(0, hide * 40), 1 - hide);
+    inert(copy, p > 0.37);
+    inert(controls, p > 0.18);
+    const handoff = p >= 1;
+    style(portraitImage, 'opacity', handoff ? '1' : '0');
+    portrait.parentElement.style.setProperty('--brackets', handoff ? '1' : '0');
+    move(caption, shift(0, 12 * (1 - smooth(0.9, 1, p))), smooth(0.9, 1, p));
+    style(viewport, 'opacity', handoff ? '0' : '1');
+    frame.progress = p;
+    if (handoff) return;
+    const collapse = smooth(0.03, 0.91, p),
+      slide = smooth(0.33, 0.97, p);
+    const w = lerp(W, pw, collapse),
+      h = lerp(heroHeight, ph, collapse);
+    const cx = lerp(W / 2, px + pw / 2, slide);
+    // Match the document position exactly before swapping to the real image.
+    const landing = lerp(y, target, smooth(0.8, 1, p));
+    const cy = lerp(heroHeight / 2, py - end + ph / 2, slide) + (end - landing) * smooth(0.68, 1, p);
+    const x = cx - w / 2,
+      top = cy - h / 2;
+    const wipe = smooth(0.57, 0.845, p);
+    Object.assign(frame, { x, y: top, w, h, wipe });
+    if (!p) {
+      style(viewport, 'clipPath', 'none');
+      style(landscape, 'transform', 'none');
+      style(duplicate, 'visibility', 'hidden');
+      return;
+    }
+    style(
+      viewport,
+      'clipPath',
+      'inset(' + top + 'px ' + (W - w - x) + 'px ' + (heroHeight - top - h) + 'px ' + x + 'px)',
+    );
+    // Preserve aspect ratio while panning towards the landmark.
+    const scale = Math.max(w / W, h / heroHeight);
+    const sx = x - (W * scale - w) * (narrow ? 0.58 : 0.81),
+      sy = top - (heroHeight * scale - h) * 0.69;
+    style(landscape, 'transform', shift(sx, sy) + ' scale(' + scale + ')');
+    style(duplicate, 'visibility', wipe ? 'visible' : 'hidden');
+    if (!wipe) return;
+    const cut = Math.max(w / pw, h / ph),
+      dw = pw * cut,
+      dh = ph * cut;
+    Object.assign(frame, { dw, dh });
+    move(duplicate, shift(cx - dw / 2, cy - dh / 2) + ' scale(' + cut + ')');
+    const edge = 120 * wipe - 10;
+    style(duplicate, 'clipPath', 'polygon(0 0,' + (edge + 10) + '% 0,' + (edge - 10) + '% 100%,0 100%)');
+  }
+  function album(distance) {
+    const { H, W, narrow } = dims;
+    const arrive = smooth(-1, -0.06, distance),
+      leave = smooth(0.045, 0.68, distance);
+    const fade = smooth(-0.72, -0.13, distance) * (1 - smooth(0.045, 0.215, distance));
+    move(
+      title,
+      shift(0, 60 * (1 - arrive) - H * 0.26 * leave) + ' scale(' + (0.86 + 0.14 * arrive + 0.36 * leave) + ')',
+      fade,
+    );
+    style(title, 'pointerEvents', fade < 0.14 ? 'none' : '');
+    const locs = narrow
+      ? [
+          [-0.28, -0.305, -13],
+          [-0.498, -0.033, 7],
+          [-0.28, 0.308, 10],
+          [0.258, -0.326, 12],
+          [0.5, 0.02, -5],
+          [0.275, 0.297, -9],
+        ]
+      : [
+          [-0.308, -0.315, -11],
+          [-0.422, 0.01, 7],
+          [-0.304, 0.311, 9],
+          [0.31, -0.304, 12],
+          [0.412, 0.025, -5],
+          [0.3, 0.317, -9],
+        ];
+    leaves.forEach((img, i) => {
+      const [x, top, a] = locs[i],
+        dir = i < 3 ? 1 : -1;
+      const t = smooth(-1 + 0.063 * i, -0.025, distance);
+      const out = smooth(0.01 + (i % 3) * 0.052, 0.64, distance);
+      const z = lerp(-1070, 0, t) + out * 865;
+      const twist = a + dir * (1 - t) * 41 - dir * out * 27;
+      const rotate = dir * (narrow ? 9 : 18) + dir * (1 - t) * 39 - dir * out * 31;
+      move(
+        img,
+        'translate(-50%,-50%) translate3d(' +
+          x * W +
+          'px,' +
+          top * H +
+          'px,' +
+          z +
+          'px) rotateY(' +
+          rotate +
+          'deg) rotateZ(' +
+          twist +
+          'deg)',
+        smooth(0, 0.6, t) * (1 - smooth(0.45, 0.98, out)),
+      );
+    });
+    const opening = smooth(0.1, narrow ? 0.74 : 0.88, distance),
+      visible = smooth(0.155, 0.3, distance);
+    const shiftY = narrow ? 0.27 * (1 - smooth(0.25, 0.9, distance)) : 0.76 * (1 - smooth(0.3, 1.35, distance));
+    move(
+      firstPrint,
+      shiftY === 0 ? 'none' : shift(0, -H * shiftY) + ' scale(' + (0.36 + 0.64 * opening) + ')',
+      visible,
+    );
+    style(firstPrint, 'pointerEvents', visible < 0.55 ? 'none' : '');
+  }
+  function postcards() {
+    const { H, narrow } = dims;
+    cards.forEach((card, i) => {
+      const d = (dims.cards[i] - y) / H;
+      const f = smooth(1.04, 0.365, d),
+        turn = 1 - f;
+      const side = i === 0 ? -1 : 1;
+      const flip =
+        shift((narrow ? side * 22 : -side * 62) * turn, turn * 55) +
+        ' rotateY(' +
+        side * (narrow ? 24 : 51) * turn +
+        'deg) rotateZ(' +
+        -side * turn * 5 +
+        'deg)';
+      move(card, turn ? flip : 'none', smooth(0, 0.55, f));
+      style(glints[i], 'transform', 'translate3d(' + (f * 230 - 112) + '%,0,0)');
+    });
+    if (narrow) return;
+    const travel = smooth(0.67, 0.145, (dims.cards[0] - y) / H);
+    const x = 12 + 396 * travel,
+      top = 88 - 270 * travel * (1 - travel);
+    style(line, 'strokeDashoffset', String(1 - travel));
+    style(
+      plane,
+      'transform',
+      'translate(' + x + 'px,' + top + 'px) rotate(' + Math.atan2(540 * travel - 270, 396) + 'rad)',
+    );
+    style(arc, 'opacity', String(smooth(0, 0.1, travel) * (1 - smooth(0.79, 1, travel))));
+  }
+  function starTrails(t) {
+    const { trailW: w, trailH: h } = dims;
+    move(
+      closingText,
+      shift(0, h * (1 - t) * 0.21) + ' scale(' + (0.78 + 0.22 * t) + ')',
+      smooth(0.06, 0.62, t),
+    );
+    if (!ctx || !t) return;
+    if (!lastTrails || dirtyTrails) {
+      sizeTrails();
+      dirtyTrails = false;
+    }
+    ctx.clearRect(0, 0, w, h);
+    const scale = Math.max(w * 0.78, h * 0.76);
+    ctx.save();
+    ctx.translate(w / 2, h * 0.48);
+    ctx.rotate(1.5 * t);
+    for (const { stars, color, alpha } of sky) {
+      ctx.strokeStyle = ctx.fillStyle = color;
+      ctx.globalAlpha = alpha * 0.56 * t * t;
+      ctx.beginPath();
+      for (const s of stars) {
+        ctx.moveTo(s.x * scale, s.y * scale);
+        ctx.arc(0, 0, s.radius * scale, s.theta, s.theta - s.span * t, true);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      for (const s of stars) ctx.fillRect(s.x * scale, s.y * scale, 1.65, 1.65);
+    }
+    ctx.restore();
+  }
+  function render(now) {
+    tick = 0;
+    frame.pending = false;
+    if (!active || document.hidden) return;
+    const refresh = dirty;
+    const target = refresh ? scrollY : archive.scrollPosition();
+    if (refresh) measure(target);
+    const { H, end } = dims;
+    const delta = target - y;
+    const dt = Math.min(40, Math.max(1, now - previous));
+    previous = now;
+    // Touch scrolling already carries momentum. Ease wheel steps with a
+    // bounded, continuous lag that falls away on long jumps or anchor links.
+    const gap = Math.abs(delta);
+    const lag = Math.min(gap * Math.exp(-dt / 37), H * 0.032) * (1 - smooth(0.15, 0.55, gap / H));
+    y = touch.matches || lag < 0.4 ? target : target - Math.sign(delta) * lag;
+    const p = clamp(y / end);
+    if (p !== frame.progress || refresh) {
+      focusShot(p, target);
+      frame.onMove?.(now);
+    }
+    const enter = smooth(0.98, 0.61, (dims.bioY - y) / H) * smooth(0.67, 0.97, p);
+    if (refresh || enter !== lastEnter) move(bio, enter === 1 ? 'none' : shift(0, 66 * (1 - enter)), enter);
+    lastEnter = enter;
+    entrance.forEach((el, i) => {
+      const d = (dims.heads[i] - y) / H;
+      const t = smooth(1.025, i < 2 ? 0.63 : 0.45, d);
+      if (reveals[i] === t && !refresh) return;
+      reveals[i] = t;
+      const tilt = i < 2 ? 0 : (i % 2 ? 6 : -6) * (1 - t);
+      const transform = shift(0, (i < 2 ? 48 : 84) * (1 - t)) + ' rotate(' + tilt + 'deg)';
+      move(el, t === 1 ? 'none' : transform, smooth(0, 0.85, t));
+    });
+    const chapter = clamp((y - dims.cards[0] + H * 1.1) / (dims.cards[1] - dims.cards[0] + H * 1.1));
+    if (refresh || chapter !== lastPostcards) postcards();
+    lastPostcards = chapter;
+    const rise = smooth(1.06, 0.45, (dims.earth - y) / H);
+    if (refresh || rise !== lastGlobe)
+      move(
+        earth,
+        rise === 1 ? 'none' : shift(0, 68 * (1 - rise)) + ' scale(' + (0.85 + 0.15 * rise) + ')',
+        smooth(0.025, 0.78, rise),
+      );
+    lastGlobe = rise;
+    const distance = Math.max(-1, Math.min(1.35, (y - dims.dark) / H));
+    if (refresh || distance !== lastAlbum) album(distance);
+    lastAlbum = distance;
+    const trailsProgress = smooth(1.12, 0.04, (dims.endY - y) / H);
+    if (trailsProgress !== lastTrails || (refresh && trailsProgress > 0)) starTrails(trailsProgress);
+    lastTrails = trailsProgress;
+    if (y !== target) schedule();
+  }
+  function schedule() {
+    if (active && !tick) {
+      frame.pending = frame.progress < 1;
+      tick = requestAnimationFrame(render);
+    }
+  }
+  function remeasure() {
+    dirty = true;
+    schedule();
+  }
+  function enable() {
+    const next = archive.canMove() && CSS.supports('height:100svh');
+    if (next === active) return;
+    const atEnd = scrollY > 0 && innerHeight + scrollY >= root.scrollHeight - 2;
+    active = next;
+    root.classList.toggle('journey', active);
+    if (atEnd) scrollTo({ top: root.scrollHeight, behavior: 'instant' });
+    if (active) {
+      preload.observe(darkroom);
+      dirty = true;
+      lastTrails = undefined;
+      y = scrollY;
+      render(performance.now());
+    } else {
+      cancelAnimationFrame(tick);
+      tick = 0;
+      preload.disconnect();
+      for (const [el, props] of touched) for (const prop of props) el.style[prop] = '';
+      for (const el of [copy, controls]) inert(el, false);
+      ctx?.clearRect(0, 0, trails.width, trails.height);
+      frame.progress = 0;
+      frame.pending = false;
+    }
+  }
+  // Keyboard focus should always reveal the actual control, even between shots.
+  title.addEventListener('focusin', (e) => {
+    if (active && e.target.matches(':focus-visible') && Number(title.style.opacity) < 0.5)
+      darkroom.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  // Allow the browser to prepare the next large images before they enter.
+  // Release the compositor layers again once the section is out of range.
+  const nearby = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) entry.target.classList.toggle('nearby', entry.isIntersecting);
+    },
+    { rootMargin: '75% 0px' },
+  );
+  for (const el of [chapters, darkroom, ...document.querySelectorAll('.selected-photos .travel-photo')])
+    nearby.observe(el);
+  const observer = new ResizeObserver(remeasure);
+  // Mobile browser chrome can resize the visual viewport on every scroll.
+  // The scene uses svh, so only changes to actual element sizes need measuring.
+  for (const el of [document.body, hero, about, portrait, chapters, earth, stage, closing])
+    observer.observe(el);
+  addEventListener('scroll', schedule, { passive: true });
+  addEventListener('pageshow', remeasure);
+  document.addEventListener('visibilitychange', remeasure);
+  document.addEventListener('motionchange', enable);
+  document.addEventListener('archive-language', remeasure);
+  document.fonts.ready.then(remeasure);
+  enable();
+  return frame;
+})();

@@ -1,0 +1,382 @@
+/* Static pages, reduced motion and older browsers keep the original flow. */
+.viewfinder {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -2;
+  pointer-events: none;
+}
+.journey .site-header.scrolled {
+  background-color: #060e19f5;
+  backdrop-filter: none;
+}
+/* Keep the fixed navigation out of the page's layout during scroll. */
+.journey .header-inner {
+  height: 70px;
+  transition: none;
+}
+.journey .site-header .sound,
+.journey .hero .round,
+.journey .hero .glass {
+  backdrop-filter: none;
+  background-color: #091a3270;
+}
+@media (max-width: 800px) {
+  .journey .header-inner {
+    height: 64px;
+  }
+  .journey .site-header #navigation {
+    top: 64px;
+    height: calc(100dvh - 64px);
+  }
+}
+.journey .viewfinder {
+  will-change: clip-path;
+}
+@media (max-aspect-ratio: 4/5) {
+  .hero .scenery picture:nth-child(n) .scene {
+    object-position: center 65%;
+  }
+  .hero .hero-content {
+    padding-top: clamp(110px, 18svh, 225px);
+  }
+  .hero .scenery:after {
+    background:
+      linear-gradient(180deg, #04112677, #02112942 30%, #03112647 45%, transparent 65%, #020815b8),
+      linear-gradient(105deg, #03112462, transparent 80%);
+  }
+}
+.develop,
+.flight-line,
+.prints {
+  display: none;
+}
+.home-page main {
+  overflow: clip;
+}
+.journey .hero {
+  min-height: 100svh;
+  position: sticky;
+  top: 0;
+  background: radial-gradient(ellipse at 28% 50%, #1246546b, transparent 56%), var(--night);
+}
+.journey .scenery {
+  transform-origin: top left;
+  isolation: isolate;
+  will-change: transform;
+}
+.journey .about {
+  min-height: 100svh;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.journey .about-copy,
+.journey .portrait {
+  pointer-events: auto;
+}
+.journey .about .portrait-frame:after {
+  display: none;
+}
+.journey .portrait-frame img {
+  box-shadow:
+    0 0 0 1px #b5e4fd29,
+    0 10px 55px #030a156b;
+}
+.journey .portrait-frame:before {
+  position: absolute;
+  content: '';
+  inset: -12px;
+  pointer-events: none;
+  border: 1.5px solid var(--accent);
+  --edge: linear-gradient(90deg, #000 22px, transparent 22px calc(100% - 22px), #000 0);
+  --side: linear-gradient(#000 22px, transparent 22px calc(100% - 22px), #000 0);
+  mask:
+    var(--edge) 0 0/100% 2px no-repeat,
+    var(--edge) bottom/100% 2px no-repeat,
+    var(--side) 0 0/2px 100% no-repeat,
+    var(--side) right/2px 100% no-repeat;
+}
+.journey .develop {
+  position: absolute;
+  display: block;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  opacity: 0;
+  pointer-events: none;
+}
+.develop img {
+  height: 100%;
+  object-fit: cover;
+  object-position: 34% center;
+}
+.journey .hero [inert],
+.journey .hero [inert] * {
+  pointer-events: none !important;
+}
+.journey .opening,
+.journey .darkroom {
+  isolation: isolate;
+}
+.journey .chapters {
+  position: relative;
+  perspective: 1500px;
+  perspective-origin: 50% 30%;
+}
+.journey .life-chapter:first-of-type {
+  transform-origin: 100% 28%;
+}
+.journey .life-chapter:last-of-type {
+  transform-origin: 0 28%;
+}
+.journey .life-chapter:nth-of-type(2) .campus {
+  --foil: 173, 164, 255;
+}
+.journey .campus > .glint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(112deg, transparent 30%, rgba(var(--foil, 149, 255, 222), 0.35), transparent 63%);
+  margin: 0;
+  pointer-events: none;
+}
+.journey .flight-line {
+  display: block;
+  position: absolute;
+  top: -40px;
+  left: 35%;
+  width: 30%;
+  overflow: visible;
+  z-index: 3;
+  color: var(--accent);
+  pointer-events: none;
+}
+.flight-line > path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-dasharray: 1;
+}
+.flight-line circle {
+  fill: currentColor;
+}
+.flight-line g {
+  filter: drop-shadow(0 0 8px #64ffda);
+}
+.journey .photography {
+  padding-top: 0;
+  position: relative;
+}
+.journey .darkroom {
+  height: 146svh;
+  position: relative;
+}
+.journey .print-stage {
+  position: sticky;
+  top: 0;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  height: 100svh;
+  display: grid;
+  place-items: center;
+  perspective: 1050px;
+  overflow: clip;
+  background: radial-gradient(ellipse, #1235506e, transparent 63%);
+}
+.journey .prints {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+.journey .prints img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(130px, 20vw, 385px);
+  aspect-ratio: 1.52;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 1px #b5daff30,
+    0 25px 40px #02061391;
+  border-radius: 4px;
+  backface-visibility: hidden;
+}
+.journey .nearby .prints img,
+.journey .nearby .glint,
+.journey .nearby .life-chapter,
+.journey .travel-photo.nearby {
+  will-change: transform, opacity;
+}
+.journey .photo-link > span {
+  backdrop-filter: none;
+  background-color: #020e20b3;
+}
+.journey .prints img:nth-child(3n + 2) {
+  width: clamp(128px, 15vw, 325px);
+  aspect-ratio: 0.78;
+}
+.journey .print-stage .section-heading {
+  flex-direction: column;
+  gap: clamp(18px, 3.3vh, 40px);
+  flex-wrap: nowrap;
+  margin: 0;
+  text-align: center;
+  max-width: 56vw;
+  z-index: 2;
+  align-items: center;
+}
+.journey .print-stage .kicker {
+  flex-basis: auto;
+}
+.journey .print-stage h2 {
+  font-size: clamp(3rem, min(7vw, 12vh), 8.2rem);
+  line-height: 1.02;
+}
+.journey .print-stage h2 em {
+  display: block;
+}
+.journey .print-stage h2:lang(zh-CN) {
+  font-size: clamp(2.1rem, 5vw, 5.5rem);
+  line-height: 1.25;
+}
+.journey .print-stage .play-collection {
+  align-self: center;
+  padding: 12px 22px;
+  border: 1px solid #bff5ef5c;
+  border-radius: 32px;
+  background: #173c5352;
+  margin-bottom: 0;
+}
+.journey .print-stage .play-collection:hover {
+  background: #174858;
+}
+.journey .photography .selected-photos {
+  position: relative;
+  z-index: 1;
+  margin-top: -16svh;
+}
+.journey .selected-photos .travel-photo:first-child {
+  transform-origin: 50% 34%;
+}
+.journey .closing {
+  overflow: clip;
+  height: clamp(450px, 90svh, 1180px);
+}
+.trails {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.journey .closing .wrap {
+  text-shadow: 0 3px 12px var(--night);
+}
+@media (max-width: 740px) {
+  .journey .flight-line {
+    display: none;
+  }
+  .journey .darkroom {
+    height: 125svh;
+  }
+  .journey .photography .selected-photos {
+    margin-top: -20svh;
+  }
+  .journey .life-chapter:nth-child(n) {
+    transform-origin: 50% 50%;
+  }
+  .journey .print-stage .section-heading {
+    max-width: 86vw;
+  }
+  .journey .print-stage h2 {
+    font-size: clamp(2rem, 11.2vw, 5.4rem);
+  }
+  .journey .print-stage h2:lang(zh-CN) {
+    font-size: clamp(2.2rem, 10vw, 4.6rem);
+  }
+  .journey .print-stage .play-collection {
+    font-size: 0.86rem;
+  }
+  .journey .prints img {
+    width: 37vw;
+  }
+  .journey .prints img:nth-child(3n + 2) {
+    width: 24vw;
+  }
+}
+/* A tall pinned cover would keep the switcher below a short screen. */
+@media (max-height: 655px) and (orientation: landscape) {
+  .hero {
+    min-height: 100svh;
+  }
+  .hero .hero-content {
+    align-self: center;
+    padding-block: 74px 72px;
+  }
+  .hero h1 {
+    font-size: clamp(2.25rem, 13svh, 5.3rem);
+    margin-block: 4px;
+  }
+  .hero .motto {
+    font-size: clamp(1.14rem, 5.5svh, 1.75rem);
+  }
+  .hero .name-native {
+    font-size: 0.85rem;
+  }
+  .hero .hero-actions {
+    margin-top: clamp(10px, 3.6svh, 24px);
+  }
+  .hero-actions .button {
+    min-height: 40px;
+    padding-block: 8px;
+  }
+  .hero .hero-controls {
+    bottom: clamp(10px, 3svh, 20px);
+  }
+  .journey .about {
+    padding-top: 36px;
+  }
+  .journey .portrait {
+    align-self: start;
+    width: min(100%, max(220px, calc(150svh - 255px)));
+    justify-self: center;
+  }
+  .journey .portrait img {
+    aspect-ratio: 1.5;
+  }
+}
+@media (max-height: 540px) {
+  .journey .print-stage .section-heading {
+    gap: 12px;
+  }
+  .journey .print-stage h2 {
+    font-size: 2.55rem;
+  }
+  .journey .print-stage .play-collection {
+    padding: 8px 18px;
+  }
+}
+@media print {
+  .journey .hero {
+    position: relative;
+  }
+}
+.journey .portrait-frame:before {
+  opacity: var(--brackets, 0);
+}
+.journey [data-reveal].revealed {
+  animation: none;
+}
+.journey .world-chart {
+  transform-origin: center 25%;
+}
+.journey .prints img:not(.printed) {
+  visibility: hidden;
+}
+.journey .portrait:before {
+  opacity: var(--brackets, 0);
+}

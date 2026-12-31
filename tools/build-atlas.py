@@ -116,6 +116,7 @@ def build_page(slug, places, flights, photos):
     }
     note = f'<p class="place-note">{label(*context[slug])}</p>' if slug in context else ""
     album = ""
+    viewer_css = '\n  <link rel="stylesheet" href="../../assets/viewer.css">' if photos else ''
     if photos:
         album = ('<section class="place-gallery" aria-labelledby="gallery-title">\n'
                  '      <h2 id="gallery-title" data-zh="影像">Photographs</h2>\n      '
@@ -157,7 +158,7 @@ def build_page(slug, places, flights, photos):
   <title>{title} — Zitao Zhang</title>
   <link rel="icon" href="../../assets/north-star.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../assets/site.css">
-  <link rel="stylesheet" href="../../assets/place.css">
+  <link rel="stylesheet" href="../../assets/place.css">{viewer_css}
   <script src="../../assets/site.js" defer></script>
   <script src="../../assets/land.js" defer></script>
   <script src="../../assets/globe.js" defer></script>

@@ -140,27 +140,58 @@ const archive = (() => {
   small.addEventListener('change', () => setMenu(false));
   const links = [...nav.querySelectorAll('a[href^="#"]')];
   const sections = links.map((link) => document.getElementById(link.hash.slice(1)));
-  let frame;
+  let frame = 0,
+    scrollTimer = 0,
+    maxScroll = 1,
+    positions;
+  let pageY = scrollY;
+  const scrollPosition = () => pageY;
+  const scrolling = () => scrollTimer !== 0;
   function trackPage() {
     frame = 0;
-    const y = Math.max(0, scrollY);
+    if (!positions) pageY = scrollY;
+    const y = pageY;
+    // Sample the document in one pass, before writing to the sticky header.
+    if (!positions) {
+      const height = innerHeight;
+      maxScroll = Math.max(1, root.scrollHeight - height);
+      positions = sections.map((el) => el.getBoundingClientRect().top + y - height * 0.33);
+    }
+    const index = positions.findLastIndex((top) => top <= y);
     header.classList.toggle('scrolled', y > 32);
-    const ratio = Math.min(1, y / Math.max(1, root.scrollHeight - innerHeight));
-    progress.style.transform = 'scaleX(' + ratio + ')';
-    if (sections.length) {
-      const index = sections.findLastIndex((el) => el.getBoundingClientRect().top <= innerHeight * 0.33);
-      if (links[index] && !links[index].hasAttribute('aria-current')) {
-        links.forEach((a) => a.removeAttribute('aria-current'));
-        links[index].setAttribute('aria-current', 'location');
-      }
+    progress.style.transform = 'scaleX(' + Math.max(0, Math.min(1, y / maxScroll)) + ')';
+    if (links[index] && !links[index].hasAttribute('aria-current')) {
+      links.forEach((a) => a.removeAttribute('aria-current'));
+      links[index].setAttribute('aria-current', 'location');
     }
   }
-  const requestTrack = () => {
+  function requestTrack() {
     if (!frame) frame = requestAnimationFrame(trackPage);
-  };
-  addEventListener('scroll', requestTrack, { passive: true });
-  addEventListener('resize', requestTrack);
-  new ResizeObserver(requestTrack).observe(document.body);
+  }
+  function layoutChanged() {
+    positions = null;
+    requestTrack();
+  }
+  function resumeAmbient() {
+    scrollTimer = 0;
+    document.dispatchEvent(new Event('archive-scrollend'));
+  }
+  addEventListener(
+    'scroll',
+    () => {
+      // Share one scroll sample with the scene renderer before either callback writes styles.
+      pageY = scrollY;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(resumeAmbient, 125);
+      requestTrack();
+    },
+    { passive: true },
+  );
+  addEventListener('resize', layoutChanged);
+  const layout = new ResizeObserver(layoutChanged);
+  for (const el of [document.body, ...sections]) layout.observe(el);
+  document.addEventListener('archive-language', layoutChanged);
+  document.addEventListener('motionchange', layoutChanged);
 
   // A quiet shore made only from filtered noise. No playback until the button is pressed.
   let audio, volume, timer;
@@ -237,7 +268,7 @@ const archive = (() => {
     }
     still = get('motion') === 'off';
     updateMotion();
-    requestTrack();
+    layoutChanged();
   });
 
   const reveal = new IntersectionObserver(
@@ -258,6 +289,6 @@ const archive = (() => {
     updateSound();
     updateMotion();
   }
-  trackPage();
-  return { text, icon, canMove, assets, handleTouchDrag };
+  requestTrack();
+  return { text, icon, canMove, assets, handleTouchDrag, scrolling, scrollPosition };
 })();
