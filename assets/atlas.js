@@ -149,7 +149,9 @@ const atlas = (() => {
     setRoutes(active);
     globe?.highlight(active, all);
   }
+  let checkHover = false;
   function select(place) {
+    checkHover = false;
     selected = place;
     hovered = null;
     update();
@@ -163,13 +165,26 @@ const atlas = (() => {
     if (stage.hidden) globe.focus(place);
     else stage.dispatchEvent(new CustomEvent(zoom ? 'atlaslocate' : 'atlasfocus', { detail: place }));
   }
+  // Markers pass beneath a stationary mouse while scrolling. Resolve just
+  // the final hover instead of rebuilding routes for every point on the way.
+  document.addEventListener('archive-scrollend', () => {
+    if (!checkHover) return;
+    checkHover = false;
+    if (stage.hidden || stage.classList.contains('is-gesturing')) return;
+    const marker = stage.querySelector('.place-marker:hover');
+    hover(marker ? bySlug.get(marker.dataset.city) : null);
+  });
   for (const place of places) {
     const marker = place.marker;
     marker.addEventListener('pointerenter', (e) => {
-      if (e.pointerType === 'mouse' && !stage.classList.contains('is-gesturing')) hover(place);
+      if (e.pointerType !== 'mouse' || stage.classList.contains('is-gesturing')) return;
+      if (archive.scrolling()) checkHover = true;
+      else hover(place);
     });
     marker.addEventListener('pointerleave', () => {
-      if (hovered === place) hover(null);
+      if (hovered !== place) return;
+      if (archive.scrolling()) checkHover = true;
+      else hover(null);
     });
     marker.addEventListener('focus', () => {
       locate(place);

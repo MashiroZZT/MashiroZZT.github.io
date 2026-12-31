@@ -12,6 +12,10 @@ const journey = (() => {
     portrait = $('.portrait-frame'),
     duplicate = $('.develop'),
     exposure = duplicate.querySelector('img');
+  const beam = $('.scan-beam'),
+    glint = beam.querySelector('i'),
+    corners = $('.focus-corners'),
+    rails = [...corners.children];
   const portraitImage = portrait.querySelector('img');
   const caption = $('.portrait figcaption'),
     bio = $('.about-copy');
@@ -41,7 +45,7 @@ const journey = (() => {
     return t * t * (3 - 2 * t);
   };
   const shift = (x, y) => 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0)';
-  const frame = { progress: 0, x: 0, y: 0, w: 0, h: 0, wipe: 0 };
+  const frame = { progress: 0, x: 0, y: 0, w: 0, h: 0 };
   const touched = new Map();
   function style(el, prop, value) {
     // CSSOM normalizes decimals and whitespace. Compare our original values
@@ -133,6 +137,7 @@ const journey = (() => {
   let dims,
     y,
     previous = 0,
+    previousTarget = 0,
     tick = 0,
     dirty = true,
     dirtyTrails = true,
@@ -199,7 +204,10 @@ const journey = (() => {
     move(caption, shift(0, 12 * (1 - smooth(0.9, 1, p))), smooth(0.9, 1, p));
     style(viewport, 'opacity', handoff ? '0' : '1');
     frame.progress = p;
-    if (handoff) return;
+    if (handoff) {
+      for (const rail of rails) style(rail, 'opacity', '0');
+      return;
+    }
     const collapse = smooth(0.03, 0.91, p),
       slide = smooth(0.33, 0.97, p);
     const w = lerp(W, pw, collapse),
@@ -212,6 +220,19 @@ const journey = (() => {
       top = cy - h / 2;
     const wipe = smooth(0.57, 0.845, p);
     Object.assign(frame, { x, y: top, w, h, wipe });
+    // The four registration marks must track the real photo, even if a
+    // background particle frame is still being drawn.
+    const lock = smooth(0.18, 0.56, p);
+    for (const rail of rails) style(rail, 'opacity', lock.toFixed(3));
+    if (lock) {
+      const gap = 11 + 24 * (1 - lock);
+      for (let i = 0; i < 4; i++) {
+        const a = i % 2 ? x + w + gap - 22 : x - gap;
+        const b = i >= 2 ? top + h + gap - 22 : top - gap;
+        style(rails[i], 'transform', shift(a, b));
+      }
+    }
+    style(beam, 'opacity', wipe > 0 && wipe < 1 ? '0.97' : '0');
     if (!p) {
       style(viewport, 'transform', 'none');
       style(landscape, 'transform', 'none');
@@ -234,6 +255,13 @@ const journey = (() => {
       dw = pw * cut,
       dh = ph * cut;
     Object.assign(frame, { dw, dh });
+    if (wipe < 1) {
+      const line = (1.2 * wipe - 0.6) * dw;
+      const upright = ' scale(' + 1 / sx + ',' + 1 / sy + ')';
+      const angle = ' rotate(' + Math.atan((0.2 * dw) / dh) + 'rad)';
+      style(beam, 'transform', shift((w / 2 + line) / sx, 0) + upright + angle);
+      style(glint, 'transform', shift(0, (wipe - 0.5) * h * 0.78));
+    }
     // Slide a tilted overflow window across the picture. The inverse transform
     // on the child holds the image still while the diagonal crosses it.
     const skew = (0.2 * pw) / ph,
@@ -372,18 +400,26 @@ const journey = (() => {
     const target = refresh ? scrollY : archive.scrollPosition();
     if (refresh) measure(target);
     const { H, end } = dims;
+    const input = target - previousTarget;
     const delta = target - y;
-    // A wheel notch after a pause starts with one frame of easing. Idle
-    // time should not count as time spent moving towards this new target.
-    const elapsed = now - previous;
-    const dt = elapsed > 80 ? 1000 / 60 : Math.min(40, Math.max(1, elapsed));
+    // Ignore elapsed idle time on a fresh wheel notch. Short, precise trackpad
+    // steps follow the native scroll, while larger steps ease into place.
+    const dt = previousTarget === y ? 1000 / 60 : Math.min(40, Math.max(1, now - previous));
     previous = now;
-    // Touch scrolling already carries momentum. Ease wheel steps with a
-    // bounded, continuous lag that falls away on long jumps or anchor links.
-    const gap = Math.abs(delta);
-    const limit = H * lerp(0.08, 0.032, smooth(0.55, 0.9, target / end));
-    const lag = Math.min(gap * Math.exp(-dt / 37), limit) * (1 - smooth(0.15, 0.55, gap / H));
-    y = touch.matches || lag < 0.4 ? target : target - Math.sign(delta) * lag;
+    previousTarget = target;
+    if (touch.matches || refresh) {
+      y = target;
+    } else if (input * delta >= 0) {
+      const gap = Math.abs(delta);
+      const limit = H * lerp(0.08, 0.032, smooth(0.55, 0.9, target / end));
+      const remaining = Math.max(0, gap - 4) * Math.exp(-dt / 37);
+      const fineStep = Math.min(28, H * 0.026);
+      const ease = input ? smooth(fineStep, 2.5 * fineStep, gap) : 1;
+      const lag = Math.min(remaining * ease, limit) * (1 - smooth(0.15, 0.55, gap / H));
+      y = lag < 0.4 ? target : target - Math.sign(delta) * lag;
+    }
+    // If a reversal is still inside the old lag, hold this sample instead of
+    // travelling against the input. The next sample can move or settle.
     const p = clamp(y / end);
     if (p !== frame.progress || refresh) {
       focusShot(p, target);
@@ -441,7 +477,7 @@ const journey = (() => {
       preload.observe(darkroom);
       dirty = true;
       lastTrails = undefined;
-      y = scrollY;
+      y = previousTarget = scrollY;
       render(performance.now());
     } else {
       cancelAnimationFrame(tick);
@@ -469,7 +505,7 @@ const journey = (() => {
     },
     { rootMargin: '75% 0px' },
   );
-  for (const el of [chapters, darkroom, ...document.querySelectorAll('.selected-photos .travel-photo')])
+  for (const el of [chapters, earth, darkroom, closing, ...document.querySelectorAll('.selected-photos .travel-photo')])
     nearby.observe(el);
   const observer = new ResizeObserver(remeasure);
   // Mobile browser chrome can resize the visual viewport on every scroll.

@@ -47,6 +47,7 @@
   <main id="main">
     <div id="home" class="opening">
     <section class="hero" aria-labelledby="name">
+      <canvas class="lens" aria-hidden="true"></canvas>
       <div class="viewfinder" aria-hidden="true">
         <div class="scenery">
             <picture>
@@ -66,7 +67,9 @@
             </picture>
         </div>
         <div class="develop"><img alt="" src="assets/zitao-portrait.jpg" width="1440" height="960" fetchpriority="low"></div>
+        <div class="scan-beam"><i></i></div>
       </div>
+      <div class="focus-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <canvas class="sky" aria-hidden="true"></canvas>
       <div class="hero-content wrap">
         <div class="hero-copy">
@@ -471,6 +474,7 @@
   </footer>
   <script src="assets/gsap-3.13.0.min.js" defer></script>
   <script src="assets/cinema.js" defer></script>
+  <script src="assets/lens.js" defer></script>
   <script src="assets/home.js" defer></script>
   <script src="assets/gallery.js" defer></script>
   <script src="assets/map-view.js" defer></script>
