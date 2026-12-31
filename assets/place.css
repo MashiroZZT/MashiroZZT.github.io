@@ -1,0 +1,201 @@
+.place-page {
+  background: var(--night) linear-gradient(180deg, #050e1fc9, transparent 560px);
+  position: relative;
+  isolation: isolate;
+}
+.place-page:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(870px, 110vh);
+  z-index: -1;
+  background:
+    linear-gradient(transparent 30%, var(--night)),
+    url('cosmos.jpg') center top/cover;
+  opacity: 0.27;
+}
+.place-archive {
+  padding-block: calc(var(--bar) + 5vw) clamp(55px, 8vw, 126px);
+}
+.place-opening {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 32px;
+  align-items: center;
+  min-height: 410px;
+}
+.place-copy .kicker .icon {
+  width: 20px;
+  height: 20px;
+}
+.place-copy h1 {
+  font-size: clamp(4.2rem, 7.6vw, 8.8rem);
+  overflow-wrap: anywhere;
+  letter-spacing: -0.048em;
+}
+.place-copy h1:lang(zh-CN) {
+  font-size: clamp(3.15rem, 6vw, 6.15rem);
+  letter-spacing: 0.025em;
+}
+.place-coordinate {
+  font: 400 0.95rem/1.6 var(--mono);
+  color: var(--accent);
+  margin-top: 20px;
+}
+.place-note {
+  color: var(--soft);
+  margin-top: 14px;
+}
+.place-copy .text-link {
+  margin-top: 40px;
+}
+.orbit {
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.orbit .earth {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.orbit:before,
+.orbit:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 29% -3%;
+  transform: rotate(-28deg);
+  border: 1px solid #8be2ff38;
+  border-radius: 50%;
+}
+.orbit:after {
+  inset: 27% -5%;
+  border-color: #8be2ff1a;
+}
+.connections,
+.place-gallery {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr 1.08fr;
+  gap: 5%;
+  border-top: 1px solid var(--line);
+  margin-top: clamp(42px, 6vw, 106px);
+  padding-top: 52px;
+}
+.connections {
+  margin-bottom: 42px;
+}
+.place-gallery h2,
+.connections h2 {
+  font-size: clamp(2.35rem, 4vw, 4.25rem);
+  line-height: 1.08;
+  position: sticky;
+  top: 120px;
+  align-self: start;
+}
+h2:lang(zh-CN) {
+  font-size: clamp(2rem, 3vw, 3.85rem);
+  line-height: 1.33;
+}
+.place-gallery .travel-photo,
+.connections div:only-of-type {
+  grid-column: 2/-1;
+}
+.place-gallery .travel-photo {
+  width: 100%;
+  max-width: 800px;
+}
+.place-gallery .travel-photo img {
+  max-height: 85svh;
+  object-fit: contain;
+}
+.connections h3 {
+  font: 400 0.76rem/1.4 var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin: 14px 0 22px;
+}
+.connections h3:lang(zh-CN) {
+  font-size: 0.86rem;
+}
+.place-stop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+  padding-block: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.place-stop .icon {
+  width: 16px;
+  height: 16px;
+  transition: translate 0.3s var(--ease);
+}
+.place-stop:hover {
+  color: var(--accent);
+}
+.place-stop:hover .icon {
+  translate: 2px -2px;
+}
+@media (max-width: 970px) {
+  .connections,
+  .place-gallery {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+  .connections h2,
+  .place-gallery h2,
+  .place-gallery .travel-photo,
+  .connections div:only-of-type {
+    position: static;
+    grid-column: 1/-1;
+  }
+  .place-opening {
+    min-height: 330px;
+    gap: 16px;
+  }
+  .place-copy h1 {
+    font-size: clamp(3.25rem, 7.25vw, 4.7rem);
+  }
+}
+@media (max-width: 700px) {
+  .place-archive {
+    padding-top: calc(54px + var(--bar));
+  }
+  .place-opening {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
+  }
+  .place-copy h1 {
+    font-size: clamp(3.55rem, 14vw, 5.5rem);
+  }
+  .place-copy .text-link {
+    margin-top: 25px;
+  }
+  .orbit:before {
+    inset: 29% 1%;
+  }
+  .orbit:after {
+    inset: 27% -1%;
+  }
+  .orbit {
+    align-self: center;
+    width: min(100%, 390px);
+  }
+  .connections,
+  .place-gallery {
+    grid-template-columns: 1fr;
+    margin-top: 36px;
+    padding-top: 36px;
+  }
+  .connections h3 {
+    margin-block: 4px 12px;
+  }
+}

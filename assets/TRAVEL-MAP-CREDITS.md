@@ -1,21 +1,19 @@
-# Travel atlas map
+# Travel atlas
 
-Land outlines use Natural Earth 1:110m land data, which is public domain.
+The map and globe share outlines from [Natural Earth 1:110m land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson), a [public domain dataset](https://www.naturalearthdata.com/about/terms-of-use/) whose authors include Tom Patterson and Nathaniel Vaughn Kelso.
 
-- Dataset: https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson
-- Terms: https://www.naturalearthdata.com/about/terms-of-use/
-- Authors include Tom Patterson and Nathaniel Vaughn Kelso.
+## Reading the atlas
 
-The single world map uses the Equal Earth projection and inline SVG generated at build time. Nearby markers are spaced for clarity, with fine stems showing their geographic positions. The page requires no map API, remote tiles or external fonts.
+Zitao Zhang supplied the places and flight records. Chengdu is his hometown. Seattle and New York mark where he studied and lived. Points indicate approximate city or regional centers, including Lofoten and Yellowstone. Washington, DC, Salt Lake City and Charleston, South Carolina correspond to the original DC, SLC and Charleston labels.
 
-Destinations were supplied by Zitao Zhang. Markers use approximate city or regional centers, with no trip dates or chronological routes inferred. DC is interpreted as Washington, DC; SLC as Salt Lake City; Charleston as Charleston, South Carolina. Hawaii, Lofoten and Yellowstone represent regions rather than specific accommodations or exact travel locations.
+The flat map uses the Equal Earth projection. Closely spaced markers have fine lines pointing to their geographic positions. The orthographic globe uses dots sampled from the same coastlines. Both run locally without a map API or remote tiles.
 
-Chengdu is marked as the hometown. Seattle and New York are marked as study and living bases. The other destinations use neutral visited-place markers.
+A route connects two destinations in the recorded direction. Curves illustrate connections, with no inferred dates, sequence of travel or detailed flight tracks. On place pages without recorded flights the nearby places are ordered by geographic distance.
 
-Hover and focus interactions use locally hosted GSAP 3.13.0. Labels read the destination data; keyboard focus, touch and reduced-motion preferences are supported.
+## Software
 
-- GSAP source: https://github.com/greensock/GSAP/blob/3.13.0/dist/gsap.min.js
-- GSAP license: https://gsap.com/standard-license
-- Copyright and license notice are retained in the vendored JavaScript.
+The flat map uses [GSAP 3.13.0](https://github.com/greensock/GSAP/blob/3.13.0/dist/gsap.min.js) for pan and zoom transitions. The [GSAP license](https://gsap.com/standard-license) applies. The original copyright and license notice remain in the local copy.
 
-The atlas is now shown once on Home. The previous travel.html URL redirects to Home?s world section. Shared styling uses the personal archive?s navy, silver and school/city accents; original geographic coordinates and dataset names remain unchanged.
+## Illustrations and photographs
+
+The Lofoten, Seattle and New York cover scenes were generated with OpenAI image generation as illustrations for this website. The [photography collection](../#photography) displays the existing photographs by Zitao Zhang. Campus images have [separate credits and licenses](CAMPUS-CREDITS.md).

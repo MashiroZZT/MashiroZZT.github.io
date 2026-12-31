@@ -1,12 +1,12 @@
 # Archive typography
 
-Cormorant Garamond, Newsreader and IBM Plex Mono are distributed under the SIL Open Font License. Fontsource 5.3.0 WOFF2 assets load from pinned jsDelivr npm URLs. Four faces total 84,404 bytes; Newsreader italic is limited to personal running copy. Readable local fallbacks remain available if the font CDN is unreachable.
+The current pages serve Latin WOFF2 files from [fonts](fonts/). Chinese text uses fonts installed on the visitor’s device. Reading the site requires no connection to a font service.
 
-Sources: https://github.com/fontsource/font-files/tree/main/fonts/google/ and https://github.com/google/fonts
+| Typeface | Use | Source | License |
+| --- | --- | --- | --- |
+| Cormorant Garamond Medium and Medium Italic | Titles, captions and motto | [Fontsource 5.3.0](https://www.npmjs.com/package/@fontsource/cormorant-garamond/v/5.3.0) | [SIL OFL](fonts/cormorant-garamond-LICENSE.txt) |
+| DM Sans Variable | Body and controls | [Fontsource Variable 6.0.2](https://www.npmjs.com/package/@fontsource-variable/dm-sans/v/6.0.2) | [SIL OFL](fonts/dm-sans-LICENSE.txt) |
+| IBM Plex Mono Regular | Coordinates and dates | [Fontsource 5.3.0](https://www.npmjs.com/package/@fontsource/ibm-plex-mono/v/5.3.0) | [SIL OFL](fonts/ibm-plex-mono-LICENSE.txt) |
+| Allison Regular | Zitao wordmark | [Fontsource 6.0.2](https://www.npmjs.com/package/@fontsource/allison/v/6.0.2) | [SIL OFL](fonts/allison-LICENSE.txt) |
 
-License copies:
-- fonts/cormorant-garamond-LICENSE.txt
-- fonts/newsreader-LICENSE.txt
-- fonts/ibm-plex-mono-LICENSE.txt
-
-Great Vibes by Robert E. Leuschke (SIL OFL) supplies the calligraphic hero motto. Source: https://github.com/google/fonts/tree/main/ofl/greatvibes ; license: https://github.com/google/fonts/blob/main/ofl/greatvibes/OFL.txt .
+Earlier styles also referenced [Newsreader](fonts/newsreader-LICENSE.txt) and [Great Vibes](https://github.com/google/fonts/blob/main/ofl/greatvibes/OFL.txt) under the SIL Open Font License.

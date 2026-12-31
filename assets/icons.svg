@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="spark" viewBox="0 0 24 24">
+    <path stroke="none" fill="currentColor" d="M12 0C13.4 9.4 14.6 10.6 24 12C14.6 13.4 13.4 14.6 12 24C10.6 14.6 9.4 13.4 0 12C9.4 10.6 10.6 9.4 12 0Z"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="compass" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.7"/><path d="m16.6 7.4-2.9 6.3-6.3 2.9 2.9-6.3Z"/><path fill="currentColor" stroke="none" d="m16.6 7.4-2.9 6.3-3.4-3.4Z"/>
+  </symbol>
+  <symbol id="pin" viewBox="0 0 24 24">
+    <path d="M20 10c0 5.2-8 12-8 12s-8-6.8-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.9"/>
+  </symbol>
+  <symbol id="camera" viewBox="0 0 24 24">
+    <path d="M4 7h3l2-3h6l2 3h3c1.1 0 2 .9 2 2v9c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V9c0-1.1.9-2 2-2Z"/><circle cx="12" cy="13" r="4"/>
+  </symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="plane" viewBox="0 0 24 24"><path d="m2 14 8.5-5V4a1.5 1.5 0 0 1 3 0v5l8.5 5v2l-8.5-2.5V19l2.5 2v1l-4-1-4 1v-1l2.5-2v-5.5L2 16Z"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 .8 6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 3.8 20 12 6 20.2Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+  <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10.5h7m-3.5-3.5v7"/></symbol>
+  <symbol id="locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.7"/><ellipse cx="12" cy="12" rx="4.4" ry="9.7"/><path d="M2.3 12h19.4"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16M15 5v16"/></symbol>
+</svg>
