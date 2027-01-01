@@ -109,6 +109,9 @@
   height: 70px;
   transition: none;
 }
+.journey .atlas-view-controls .round {
+  backdrop-filter: none;
+}
 .journey .site-header .sound,
 .journey .hero .round,
 .journey .hero .glass {
@@ -127,7 +130,24 @@
     height: calc(100dvh - 64px);
   }
 }
+/* These sections already clip their contents. Keep their scroll geometry
+   while letting the browser skip distant surfaces in either direction. */
+.journey .hero {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 100svh;
+}
+.journey .print-stage,
+.journey .closing {
+  content-visibility: auto;
+}
+@media (min-width: 761px) {
+  .journey .map-stage {
+    aspect-ratio: 1240 / 700;
+    content-visibility: auto;
+  }
+}
 /* Keep the name and its soft shadow in one texture as the cover recedes. */
+.journey .polar-chart,
 .journey .hero-copy,
 .journey .hero-controls,
 .journey .about-copy,
@@ -292,16 +312,15 @@
   height: 100svh;
   display: grid;
   place-items: center;
-  perspective: 1050px;
   overflow: clip;
-  background: radial-gradient(ellipse, #1235506e, transparent 63%);
+  background: radial-gradient(ellipse, #1235506e, transparent 63%), var(--night);
 }
 .journey .prints {
   display: block;
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transform-style: preserve-3d;
+  contain: paint;
 }
 .journey .prints img {
   position: absolute;
@@ -316,6 +335,10 @@
   border-radius: 4px;
   backface-visibility: hidden;
 }
+.journey .nearby .print-stage {
+  will-change: transform;
+}
+.journey .nearby .flight-line,
 .journey .world-chart.nearby,
 .journey .nearby .print-stage .section-heading,
 .journey .closing.nearby .wrap,
@@ -496,4 +519,22 @@
   filter: none;
   background: radial-gradient(ellipse at 60% 60%, #14424e61, #0c273939 48%, transparent 72%);
   opacity: var(--brackets, 0);
+}
+
+/* A pair of engraved ellipses beneath the six floating prints. */
+.print-orbits {
+  display: none;
+}
+.journey .print-orbits {
+  display: block;
+  position: absolute;
+  width: min(62vw, 98svh);
+  color: #9ff9e6;
+  opacity: 0;
+  pointer-events: none;
+}
+.print-orbits svg { display: block; width: 100%; }
+.journey .nearby .print-orbits { will-change: transform, opacity; }
+@media (max-width: 740px) {
+  .journey .print-orbits { width: 127vw; }
 }

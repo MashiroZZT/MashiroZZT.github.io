@@ -63,17 +63,31 @@ function createLens(canvas) {
   }
   // Keep the opaque background in place. Fade the marks on it instead of
   // blending two full-screen layers when crossing the edge of the sky.
-  function clear() {
+  function clear(shot) {
     lit = false;
     ctx.save();
     ctx.resetTransform();
     ctx.globalAlpha = 1;
-    ctx.drawImage(backdrop, 0, 0);
+    // During the first half of the zoom most of the canvas is behind an
+    // opaque photograph. Restore only the exposed strips, plus an inset for
+    // antialiasing. Use the current crop so reversals reveal clean pixels.
+    const { width, height } = backdrop;
+    if (shot && shot.progress < 0.65) {
+      const sx = width / w, sy = height / h;
+      const x0 = Math.max(0, Math.ceil((shot.x + 6) * sx));
+      const y0 = Math.max(0, Math.ceil((shot.y + 6) * sy));
+      const x1 = Math.min(width, Math.floor((shot.x + shot.w - 6) * sx));
+      const y1 = Math.min(height, Math.floor((shot.y + shot.h - 6) * sy));
+      ctx.drawImage(backdrop, 0, 0, width, y0, 0, 0, width, y0);
+      ctx.drawImage(backdrop, 0, y1, width, height - y1, 0, y1, width, height - y1);
+      ctx.drawImage(backdrop, 0, y0, x0, y1 - y0, 0, y0, x0, y1 - y0);
+      ctx.drawImage(backdrop, x1, y0, width - x1, y1 - y0, x1, y0, width - x1, y1 - y0);
+    } else ctx.drawImage(backdrop, 0, 0);
     ctx.restore();
   }
   function show(shot, age, current, opacity) {
     const { x, y, w: width, h: height, progress: p } = shot;
-    if (lit) clear();
+    if (lit) clear(shot);
     lit = true;
     ctx.fillStyle = '#edfcff';
     const horizon = h * (current === 0 ? 0.64 : current === 1 ? 0 : 0.16);

@@ -753,7 +753,7 @@ details[open] > summary .icon:last-child {
   color: var(--soft);
 }
 @media (hover: hover) {
-  .life-chapter:hover .campus img {
+  .life-chapter:hover:not(.passing) .campus img {
     transform: scale(1.055);
   }
 }
@@ -849,4 +849,205 @@ details[open] > summary .icon:last-child {
     white-space: pre;
     font-size: 0.57rem;
   }
+}
+
+/* An illustrated Little Dipper. The pole is the pivot of the scroll transition. */
+.polar-chart {
+  display: none;
+  position: absolute;
+  top: 17%;
+  right: 7%;
+  width: min(33vw, 52svh, 600px);
+  aspect-ratio: 440 / 290;
+  /* Polaris sits at (350, 82) on the 440 × 290 chart. */
+  --pole-x: 79.54545%;
+  --pole-y: 28.27586%;
+  transform-origin: var(--pole-x) var(--pole-y);
+  pointer-events: none;
+  color: #c2fff3;
+}
+.js .polar-chart {
+  display: block;
+}
+.polar-chart > * {
+  transition: opacity 0.5s, visibility 0.5s;
+}
+.polar-chart.daylight > * {
+  opacity: 0;
+  visibility: hidden;
+}
+.asterism,
+.asterism svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.asterism,
+.pole-name {
+  font: 500 clamp(10px, 0.8vw, 14px)/1.2 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 5px #001a2b, 0 0 12px #02101d;
+}
+.asterism path {
+  vector-effect: non-scaling-stroke;
+}
+.asterism g[fill] {
+  filter: drop-shadow(0 0 5px #9dfff5);
+}
+.bear-line {
+  stroke: #d9fffb98;
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  animation: star-trace 1.85s var(--ease) 0.55s backwards;
+}
+@keyframes star-trace {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.asterism span,
+.pole-name {
+  position: absolute;
+  white-space: nowrap;
+}
+.pole-name {
+  top: 50%;
+  left: calc(50% + 36px);
+  transition: opacity 0.28s;
+  transform: translateY(-50%);
+  color: #f5fffd;
+}
+.star-guides, .star-names {
+  opacity: 0;
+  transition: opacity 0.42s;
+}
+.star-names span {
+  transform: translateY(5px);
+  transition: transform 0.6s var(--ease);
+}
+.star-names span:nth-child(1) { bottom: 84%; right: 42%; }
+.star-names span:nth-child(2) { left: 40%; top: 74%; }
+.star-names span:nth-child(3) { left: 3%; top: 92%; }
+.star-names span:nth-child(4) {
+  left: 38%;
+  top: 51%;
+  letter-spacing: 0.18em;
+  font-size: 1.1em;
+  color: white;
+}
+.charted :is(.star-names, .star-guides) { opacity: 1; }
+.charted .star-names span { transform: none; }
+.north-star {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: var(--pole-y);
+  left: var(--pole-x);
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  pointer-events: auto;
+  color: #f5fff7;
+  background: radial-gradient(circle, #e1fffc98, #9bfffb33 25%, transparent 66%);
+}
+.north-star .icon {
+  width: 20px;
+  height: 20px;
+  animation: polar-light 3.6s ease-in-out infinite alternate;
+}
+.north-star:before,
+.north-star:after {
+  position: absolute;
+  content: '';
+  border-radius: 50%;
+}
+.north-star:before {
+  inset: 3px;
+  border: 1px solid #b9fff69c;
+  transition: transform 0.65s var(--ease), border-color 0.45s;
+}
+.north-star:after {
+  inset: -5px;
+  background: repeating-conic-gradient(currentColor 0deg 1.6deg, transparent 1.6deg 15deg);
+  mask-image: radial-gradient(closest-side, transparent 84%, black 87%);
+  opacity: 0.7;
+  animation: sidereal 54s linear infinite;
+}
+.north-star:is(:hover, :focus-visible, [aria-pressed=true]):before {
+  transform: scale(0.68);
+  border-color: white;
+}
+.north-star[aria-pressed=true]:after { opacity: 1; }
+.polar-chart:is(.daylight, [inert]) .north-star { pointer-events: none; }
+.polar-chart[inert] :is(.pole-name, .star-names, .star-guides) { opacity: 0; }
+.polar-chart:is(.daylight, [inert]) .north-star:after,
+.polar-chart:is(.daylight, [inert]) .icon,
+.polar-chart:is(.daylight, [inert]) .bear-line { animation-play-state: paused; }
+@keyframes sidereal { to { transform: rotate(360deg); } }
+@keyframes polar-light {
+  from { transform: scale(0.8); }
+  to { transform: scale(1.15); }
+}
+@media (max-aspect-ratio: 7/6) {
+  .polar-chart {
+    top: max(360px, 52svh);
+    right: 11%;
+    width: min(58vw, 34svh);
+  }
+}
+@media (max-width: 800px) {
+  .polar-chart { right: 13%; }
+  .pole-name { left: calc(50% + 29px); }
+  .north-star:after { inset: 1px; }
+  .north-star:before { inset: 7px; }
+  .star-names span:nth-child(2) { left: 42%; top: 78%; }
+}
+/* Leave a clear band between the buttons and the labels on short tablets. */
+@media (min-width: 470px) and (max-width: 700px) and (max-aspect-ratio: 7/6) {
+  .hero .hero-content { padding-top: clamp(110px, 18svh, 225px); }
+  .polar-chart { top: max(374px, 57svh); }
+}
+@media (max-width: 360px) {
+  .polar-chart { right: 16%; }
+}
+@media (max-height: 600px) and (max-aspect-ratio: 7/6),
+       (max-height: 440px) and (orientation: landscape) {
+  .polar-chart { display: none !important; }
+}
+
+.nav-guide { display: none; }
+@media (min-width: 801px) {
+  .js .home-page #navigation { position: relative; }
+  .js .home-page #navigation a:after { display: none; }
+  .nav-guide {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: 5px;
+    margin-left: -22px;
+    width: 44px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    transition: transform 0.54s cubic-bezier(.22,.78,.2,1);
+    pointer-events: none;
+  }
+  .nav-guide:after {
+    content: '';
+    display: block;
+    width: 6px;
+    height: 6px;
+    margin: -2.5px auto;
+    transform: rotate(45deg);
+    background: var(--accent);
+    box-shadow: 0 0 9px #68ffdaac;
+  }
+}
+@media (max-width: 800px) {
+  .js.menu-open .home-page #navigation a { animation: reveal 0.54s var(--ease) backwards; }
+  .menu-open .home-page #navigation a:nth-child(2) { animation-delay: 50ms; }
+  .menu-open .home-page #navigation a:nth-child(3) { animation-delay: 100ms; }
+  .menu-open .home-page #navigation a:nth-child(4) { animation-delay: 150ms; }
+  .menu-open .home-page #navigation a:nth-child(5) { animation-delay: 200ms; }
 }

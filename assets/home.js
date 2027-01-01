@@ -1,9 +1,79 @@
 (() => {
   const { text, canMove } = archive;
+  // One moving index for the desktop navigation. Only measure when the
+  // navigation reflows, including after font loading and language changes.
+  const nav = document.getElementById('navigation');
+  const links = [...nav.querySelectorAll('a')];
+  const guide = document.createElement('span');
+  guide.className = 'nav-guide';
+  guide.setAttribute('aria-hidden', 'true');
+  nav.append(guide);
+  const centers = new Map();
+  let pointing;
+  function alignGuide() {
+    const target = pointing || nav.querySelector('a:focus-visible') || nav.querySelector('[aria-current]');
+    const x = centers.get(target);
+    if (x !== undefined) guide.style.transform = 'translate3d(' + x + 'px, 0, 0)';
+  }
+  function measureLinks() {
+    if (!nav.offsetWidth) return;
+    for (const link of links) centers.set(link, link.offsetLeft + link.offsetWidth / 2);
+    alignGuide();
+  }
+  for (const link of links) {
+    link.addEventListener('pointerenter', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      pointing = link;
+      alignGuide();
+    });
+  }
+  nav.addEventListener('pointerleave', () => {
+    pointing = null;
+    alignGuide();
+  });
+  nav.addEventListener('focusin', (event) => {
+    if (event.target.matches(':focus-visible')) pointing = null;
+    alignGuide();
+  });
+  nav.addEventListener('focusout', alignGuide);
+  new ResizeObserver(measureLinks).observe(nav);
+  new MutationObserver(alignGuide).observe(nav, { subtree: true, attributeFilter: ['aria-current'] });
+  document.addEventListener('archive-language', measureLinks);
+
+  // Don't start a one-second photo zoom for every image crossing the pointer.
+  const passing = new Set();
+  for (const link of document.querySelectorAll('.life-chapter, .photo-link')) {
+    link.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || !archive.scrolling()) return;
+      link.classList.add('passing');
+      passing.add(link);
+    });
+  }
+  document.addEventListener('archive-scrollend', () => {
+    for (const link of passing) link.classList.remove('passing');
+    passing.clear();
+  });
+
   const hero = document.querySelector('.hero');
   const scenery = hero.querySelector('.scenery');
   const scenes = [...scenery.querySelectorAll('.scene')];
   const switcher = hero.querySelector('.scene-switch');
+  const chart = hero.querySelector('.polar-chart');
+  const polaris = chart.querySelector('.north-star');
+  function labelStars(show) {
+    chart.classList.toggle('charted', show);
+    polaris.setAttribute('aria-pressed', String(show));
+    const action = show ? text('Hide star names', '隐藏星名') : text('Show star names in Ursa Minor', '显示小熊座星名');
+    polaris.title = action;
+    polaris.setAttribute(
+      'aria-label',
+      show ? text('Ursa Minor · Polaris, Yildun, Kochab, Pherkad', '小熊座 · 北极星、勾陈二、北极二、北极一') : action,
+    );
+  }
+  polaris.addEventListener('click', () => labelStars(!chart.classList.contains('charted')));
+  polaris.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') labelStars(false);
+  });
   const caption = hero.querySelector('.scene-location');
   const places = [
     ['lofoten', 'Lofoten, Norway', '挪威 · 罗弗敦', '68.20° N   13.60° E'],
@@ -14,6 +84,9 @@
   let target = 0;
   function describe() {
     const [slug, en, zh, coords] = places[current];
+    chart.classList.toggle('daylight', current !== 0);
+    polaris.disabled = current !== 0;
+    labelStars(current === 0 && chart.classList.contains('charted'));
     caption.href = 'places/' + slug + '/';
     caption.querySelector('.scene-title').textContent = text(en, zh);
     caption.querySelector('.scene-coords').textContent = coords;

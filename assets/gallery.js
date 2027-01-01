@@ -26,6 +26,8 @@
       <div class="viewer-stage">
         <div class="viewer-layer" aria-hidden="true" hidden></div>
         <img draggable="false" decoding="sync" alt="">
+        <div class="viewer-marks" aria-hidden="true"></div>
+        <div class="viewer-gate" aria-hidden="true"></div>
       </div>
       <button class="round" type="button" data-action="next">${icon('arrow')}</button>
     </div>
@@ -41,6 +43,8 @@
   const caption = dialog.querySelector('.viewer-caption');
   const veil = dialog.querySelector('.viewer-veil');
   const layer = stage.querySelector('.viewer-layer');
+  const marks = stage.querySelector('.viewer-marks');
+  const gate = stage.querySelector('.viewer-gate');
   const controls = [...dialog.querySelectorAll('.viewer-head, .round, .viewer-caption, .filmstrip')];
   archive.handleTouchDrag(stage, () => true);
   let current = 0,
@@ -49,6 +53,7 @@
     zoomed = false,
     origin,
     closing = false,
+    wipe,
     drag;
   const label = (el, value) => {
     el.setAttribute('aria-label', value);
@@ -80,6 +85,7 @@
   }
   function reset() {
     drag = null;
+    wipe = null;
     image.onload = image.onerror = null;
     for (const animation of animations) {
       animation.onfinish = null;
@@ -87,9 +93,16 @@
     }
     animations.length = 0;
     origin?.link.classList.remove('viewer-origin');
-    stage.classList.remove('flying', 'swiping', 'departing');
+    stage.classList.remove('flying', 'swiping', 'departing', 'waiting');
     layer.hidden = true;
     for (const node of [image, layer]) node.style.transform = node.style.opacity = '';
+  }
+
+  // Close the viewfinder around the final crop, after the photo has landed.
+  function focusMarks(duration, out = false) {
+    const away = { opacity: 0, transform: 'scale(1.045)' };
+    const frames = [away, away, rest];
+    animate(marks, out ? frames.reverse() : frames, duration, 'ease-in-out');
   }
 
   // Map the fitted image into an arbitrary crop, including the thumbnail's object-position
@@ -134,6 +147,7 @@
     };
     fade(veil, 0);
     for (const node of controls) fade(node, node.classList.contains('viewer-head') ? -10 : 10);
+    focusMarks(duration, out);
     animate(image, out ? [full, small] : [small, full], duration, curve).onfinish = () => {
       if (closing) finish();
       else reset();
@@ -181,6 +195,7 @@
     }
     if (before?.width) {
       const { transform } = project(image.getBoundingClientRect(), before, before);
+      if (!zoomed) focusMarks(350);
       animate(image, [{ transform }, rest], 350).onfinish = reset;
     }
   }
@@ -202,13 +217,54 @@
     layer.style.backgroundImage = `url("${photo.link.href}")`;
     layer.hidden = false;
   }
+  // A shared moving edge replaces the photograph, including when the two
+  // aspect ratios differ. Each print moves just a little behind the gate.
+  function advance(direction, duration, previous) {
+    const before = layer.getBoundingClientRect();
+    const after = image.getBoundingClientRect();
+    const half = Math.max(before.width, after.width) / 2;
+    const travel = half * 0.14;
+    const edge = half + travel;
+    // A symmetric curve keeps both prints aligned when the user reverses.
+    const curve = 'cubic-bezier(.42,.03,.58,.97)';
+    const cut = (side, px) => {
+      const inset = px + 'px';
+      return side > 0 ? 'inset(0 0 0 ' + inset + ')' : 'inset(0 ' + inset + ' 0 0)';
+    };
+    const outgoing = [
+      { ...rest, clipPath: cut(-direction, before.width / 2 - edge) },
+      { ...shift(-direction * travel, 1, 1), clipPath: cut(-direction, before.width / 2 + half) },
+    ];
+    const incoming = [
+      { ...shift(direction * travel, 1, 1), clipPath: cut(direction, after.width / 2 + half - 1) },
+      { ...rest, clipPath: cut(direction, after.width / 2 - edge - 1) },
+    ];
+    gate.style.height = Math.max(before.height, after.height) + 'px';
+    const track = animate(
+      gate,
+      [
+        shift(direction * edge, 1, 0),
+        { opacity: 1, offset: 0.15 },
+        { opacity: 1, offset: 0.85 },
+        shift(-direction * edge, 1, 0),
+      ],
+      duration,
+      curve,
+    );
+    wipe = { previous, direction, track };
+    animate(layer, outgoing, duration, curve);
+    animate(image, incoming, duration, curve).onfinish = reset;
+  }
   function show(index, autoplay = false, swipe = null) {
     if (closing) return;
     const previous = photos[current];
-    const direction = Math.sign(index - current);
     const opening = !dialog.open;
     const change = !opening && current !== wrap(index) && moving();
-    const outgoing = change && !swipe && (zoomed || animations.length) ? image.getBoundingClientRect() : null;
+    const reversing = change && !swipe && wipe?.previous === photos[wrap(index)];
+    const direction = reversing ? -wipe.direction : Math.sign(index - current);
+    const elapsed = reversing ? wipe.track.currentTime : 0;
+    const outgoing =
+      change && !swipe && !reversing && (zoomed || animations.length) ? image.getBoundingClientRect() : null;
     const keepPreview = change && image.onload;
     reset();
     current = wrap(index);
@@ -218,6 +274,7 @@
     if (keepPreview) layer.hidden = false;
     else if (change) preview(previous);
     size(image, photo);
+    size(marks, photo);
     image.alt = photo.image.alt;
     image.src = photo.link.href;
     if (change) {
@@ -231,14 +288,27 @@
       }
       const slide = () => {
         image.onload = image.onerror = null;
-        const start = outgoing?.width ? project(layer.getBoundingClientRect(), outgoing, outgoing) : rest;
-        animate(layer, [swipe?.active || start, exit], duration);
-        animate(image, [enter, rest], duration).onfinish = reset;
-        animate(caption, [shift(direction * 20, 1, 0), rest], duration);
+        stage.classList.remove('waiting');
+        if (!swipe && !outgoing && CSS.supports('clip-path', 'inset(0)')) advance(direction, duration, previous);
+        else {
+          const start = outgoing?.width ? project(layer.getBoundingClientRect(), outgoing, outgoing) : rest;
+          animate(layer, [swipe?.active || start, exit], duration);
+          animate(image, [enter, rest], duration).onfinish = reset;
+        }
+        focusMarks(duration);
+        const offset = shift(direction * 24, 1, 0);
+        animate(caption.firstElementChild, [offset, rest], duration);
+        animate(caption.lastElementChild, [offset, offset, rest], duration, 'ease-out');
+        // Swapping the two images at the complementary time retraces the
+        // interrupted wipe without briefly exposing either full photograph.
+        if (reversing) {
+          for (const animation of animations) animation.currentTime = duration - elapsed;
+        }
       };
-      if (image.complete) slide();
+      if (image.complete || reversing) slide();
       else {
         image.style.opacity = '0';
+        stage.classList.add('waiting');
         image.onload = image.onerror = slide;
       }
     }
@@ -251,6 +321,7 @@
       strip.querySelector('[aria-current]')?.removeAttribute('aria-current');
       const active = strip.children[current];
       active.setAttribute('aria-current', 'true');
+      strip.style.setProperty('--index', current);
       strip.scrollTo({
         left: active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2,
         behavior: change ? 'smooth' : 'instant',

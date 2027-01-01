@@ -82,6 +82,33 @@
           </div>
         </div>
       </div>
+      <div class="polar-chart">
+        <div class="asterism" aria-hidden="true">
+          <svg viewBox="0 0 440 290" fill="none">
+            <path class="bear-line" pathLength="1" d="M350 82 282 83 204 101 145 161 103 139 62 225 115 238 145 161"/>
+            <g fill="white">
+              <circle cx="282" cy="83" r="2.3"/><circle cx="204" cy="101" r="2.8"/>
+              <circle cx="145" cy="161" r="2.1"/><circle cx="103" cy="139" r="1.9"/>
+              <circle cx="115" cy="238" r="3.4"/><circle cx="62" cy="225" r="3"/>
+            </g>
+            <path stroke="#b4fff3" stroke-width="1.1" d="M115 226v24m-12-12h24M62 218v14m-7-7h14"/>
+            <g class="star-guides" stroke="currentColor">
+              <path d="M282 76l-19-21h-24M123 238h36l12-12M57 232l-16 25H19"/>
+              <circle cx="115" cy="238" r="8"/><circle cx="62" cy="225" r="7"/>
+            </g>
+          </svg>
+          <div class="star-names">
+            <span data-zh="勾陈二">Yildun</span>
+            <span data-zh="北极二">Kochab</span>
+            <span data-zh="北极一">Pherkad</span>
+            <span data-zh="小熊座">Ursa Minor</span>
+          </div>
+        </div>
+        <button type="button" class="north-star" aria-label="Star names in Ursa Minor" data-zh-label="小熊座星名" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#spark"/></svg>
+          <span class="pole-name" data-zh="北极星">Polaris</span>
+        </button>
+      </div>
       <div class="hero-controls wide">
         <a class="scene-location" href="places/lofoten/" aria-live="polite" aria-atomic="true">
           <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#pin"/></svg><span class="scene-title">Lofoten, Norway</span><span class="scene-coords">68.20° N &nbsp; 13.60° E</span>
@@ -359,6 +386,17 @@
       <span id="travel"></span>
       <div class="darkroom">
         <div class="print-stage">
+          <div class="print-orbits" aria-hidden="true">
+            <svg viewBox="0 0 760 520" fill="none" stroke="currentColor">
+              <ellipse cx="380" cy="260" rx="363" ry="240" stroke-opacity=".36"/>
+              <ellipse cx="380" cy="260" rx="348" ry="225" stroke-opacity=".48" stroke-dasharray="1 9"/>
+              <path d="M187 57Q264 20 380 20M573 463Q496 500 380 500" stroke-width="2"/>
+              <g fill="currentColor">
+                <path d="M380 9Q381 19 391 20Q381 21 380 31Q379 21 369 20Q379 19 380 9Z"/>
+                <circle cx="380" cy="500" r="3"/><circle cx="17" cy="260" r="3"/><circle cx="743" cy="260" r="3"/>
+              </g>
+            </svg>
+          </div>
           <div class="prints" aria-hidden="true"></div>
           <div class="section-heading">
             <p class="kicker"><span aria-hidden="true">04</span><span data-zh="摄影">Photography</span></p>

@@ -31,6 +31,7 @@ dialog.viewer[open] {
   position: relative;
   min-width: 0;
   overflow: clip;
+  overflow-clip-margin: 8px;
   container-type: size;
   -webkit-user-select: none;
 }
@@ -48,6 +49,37 @@ dialog.viewer[open] {
   background: center / contain no-repeat;
   pointer-events: none;
 }
+.viewer-gate {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1px;
+  background: linear-gradient(transparent, #e5fffa 8% 92%, transparent);
+  box-shadow: 0 0 13px 1px #8afbe199;
+  pointer-events: none;
+  opacity: 0;
+}
+.viewer-stage.enlarged .viewer-gate {
+  display: none;
+}
+.viewer-marks {
+  display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
+}
+.viewer-marks::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  --mark: linear-gradient(#a0ffe6, #a0ffe6);
+  background:
+    var(--mark) top left, var(--mark) top right, var(--mark) bottom left, var(--mark) bottom right,
+    var(--mark) top left, var(--mark) top right, var(--mark) bottom left, var(--mark) bottom right;
+  background-size: 14px 1px, 14px 1px, 14px 1px, 14px 1px, 1px 14px, 1px 14px, 1px 14px, 1px 14px;
+  background-repeat: no-repeat;
+}
 .viewer-stage.swiping img,
 .viewer-stage.departing .viewer-layer {
   z-index: 1;
@@ -55,10 +87,13 @@ dialog.viewer[open] {
 }
 /* Reserve the final image rectangle even while a JPEG is being decoded. */
 @supports (width: 1cqh) {
-  .viewer-stage:not(.enlarged) :is(img, .viewer-layer) {
+  .viewer-stage:not(.enlarged) :is(img, .viewer-layer, .viewer-marks) {
     width: min(100%, var(--native), calc(100cqh * var(--aspect)));
     aspect-ratio: var(--aspect);
     height: auto;
+  }
+  .viewer-stage:not(.enlarged, .waiting, .swiping) .viewer-marks {
+    display: block;
   }
 }
 .viewer-stage.swiping,
@@ -75,7 +110,17 @@ dialog.viewer[open] {
 .viewer-count {
   font-variant-numeric: tabular-nums;
 }
+.filmstrip {
+  --thumb-w: 58px;
+  --thumb-h: 48px;
+  --thumb-gap: 8px;
+  --thumb-inset: 0px;
+  gap: var(--thumb-gap);
+  padding-inline: var(--thumb-inset);
+}
 .filmstrip button {
+  width: var(--thumb-w);
+  height: var(--thumb-h);
   transform: scale(0.92);
   transition:
     transform 0.4s var(--ease),
@@ -85,6 +130,35 @@ dialog.viewer[open] {
 .filmstrip button[aria-current],
 .filmstrip button:is(:hover, :focus-visible) {
   transform: none;
+}
+.filmstrip button[aria-current] {
+  border-color: transparent;
+}
+.filmstrip::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  left: var(--thumb-inset);
+  top: 6px;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  border-radius: 4px;
+  border: 2px solid var(--accent);
+  transform: translateX(calc(var(--index) * (var(--thumb-w) + var(--thumb-gap))));
+  transition: transform 0.4s var(--ease);
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .filmstrip {
+    --thumb-w: 48px;
+    --thumb-h: 44px;
+    --thumb-inset: 14px;
+  }
+}
+@media (max-width: 760px), (max-height: 550px) {
+  .viewer-marks::after {
+    inset: 9px;
+  }
 }
 .viewer-head .playing {
   color: var(--accent);

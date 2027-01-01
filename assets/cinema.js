@@ -6,6 +6,9 @@ const journey = (() => {
   const hero = $('.hero'),
     viewport = $('.viewfinder'),
     landscape = $('.scenery');
+  const chart = $('.polar-chart'),
+    pole = $('.north-star'),
+    orbits = $('.print-orbits');
   const copy = $('.hero-content'),
     controls = $('.hero-controls');
   const about = $('#about'),
@@ -73,31 +76,38 @@ const journey = (() => {
     return layer;
   });
   const photos = [...document.querySelectorAll('.photo-link img')];
-  // Six prints use the files in the collection and only load near this chapter.
+  // Only the six moving prints need smaller decodes. The gallery and viewer
+  // keep their originals. Reuse any full photo already loaded by the browser.
   const leaves = [4, 1, 6, 2, 5, 8]
     .filter((i) => photos[i])
     .map((i) => {
       const img = document.createElement('img');
       img.alt = '';
       img.decoding = 'async';
-      img.dataset.source = photos[i].src;
-      img.onload = () => img.classList.add('printed');
+      img.fetchPriority = 'low';
       prints.append(img);
-      return img;
+      return { img, source: photos[i] };
     });
   const preload = new IntersectionObserver(
     ([entry]) => {
       if (!entry.isIntersecting || !archive.canMove()) return;
       // Avoid asking a phone to decode six full photographs in the same frame.
-      const queue = leaves.filter((img) => !img.hasAttribute('src'));
+      const queue = leaves.filter(({ img }) => !img.hasAttribute('src'));
       async function loadPrints() {
         while (queue.length && active) {
-          const img = queue.shift();
-          img.src = img.dataset.source;
-          try {
-            await img.decode();
-          } catch {
-            /* A failed print must not block the rest. */
+          const { img, source } = queue.shift();
+          const full = source.src;
+          const small = full.replace('/photos/', '/assets/prints/');
+          const candidates = source.naturalWidth || small === full ? [full] : [small, full];
+          for (const url of candidates) {
+            img.src = url;
+            try {
+              await img.decode();
+              img.classList.add('printed');
+              break;
+            } catch {
+              // Fall back to the original if a small copy is unavailable.
+            }
           }
         }
       }
@@ -138,6 +148,7 @@ const journey = (() => {
     y,
     previous = 0,
     previousTarget = 0,
+    lastInput = 0,
     tick = 0,
     dirty = true,
     dirtyTrails = true,
@@ -156,6 +167,8 @@ const journey = (() => {
       H,
       W,
       heroHeight: hero.offsetHeight,
+      poleX: chart.offsetLeft + pole.offsetLeft,
+      poleY: chart.offsetTop + pole.offsetTop,
       narrow: W <= 740,
       end: Math.max(1, offset(about) - Math.max(102, parseFloat(getComputedStyle(root).scrollPaddingTop) + 15)),
       px: box.left,
@@ -187,6 +200,16 @@ const journey = (() => {
       trails.height = th;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scale = Math.max(dims.trailW * 0.78, dims.trailH * 0.76);
+    for (const group of sky) {
+      group.tips = new Path2D();
+      for (const star of group.stars) {
+        star.px = star.x * scale;
+        star.py = star.y * scale;
+        star.r = star.radius * scale;
+        group.tips.rect(star.px, star.py, 1.65, 1.65);
+      }
+    }
   }
   // Pin the scenery until the exposure and the actual portrait coincide.
   function focusShot(p, target) {
@@ -195,6 +218,7 @@ const journey = (() => {
     move(copy, shift(0, -exit * H * 0.135) + ' scale(' + (1 - 0.08 * exit) + ')', 1 - exit);
     const hide = smooth(0.005, 0.19, p);
     move(controls, shift(0, hide * 40), 1 - hide);
+    inert(chart, p > 0.065);
     inert(copy, p > 0.37);
     inert(controls, p > 0.18);
     const handoff = p >= 1;
@@ -205,6 +229,7 @@ const journey = (() => {
     style(viewport, 'opacity', handoff ? '0' : '1');
     frame.progress = p;
     if (handoff) {
+      style(chart, 'opacity', '0');
       for (const rail of rails) style(rail, 'opacity', '0');
       return;
     }
@@ -220,12 +245,22 @@ const journey = (() => {
       top = cy - h / 2;
     const wipe = smooth(0.57, 0.845, p);
     Object.assign(frame, { x, y: top, w, h, wipe });
-    // The four registration marks must track the real photo, even if a
-    // background particle frame is still being drawn.
     const lock = smooth(0.18, 0.56, p);
+    const gap = 11 + 24 * (1 - lock);
+    // Carry Polaris to the top-right registration mark in either direction.
+    const pull = smooth(0.035, 0.51, p);
+    if (p < 0.59) {
+      // On narrow crops the bracket can be outside the viewport at first.
+      const dx = (Math.min(x + w + gap, W - 19) - dims.poleX) * pull;
+      const dy = (Math.max(top - gap, 88) - dims.poleY) * pull;
+      move(
+        chart,
+        shift(dx, dy) + ' rotate(' + 24 * pull + 'deg) scale(' + (1 - 0.73 * pull) + ')',
+        1 - smooth(0.46, 0.59, p),
+      );
+    } else style(chart, 'opacity', '0');
     for (const rail of rails) style(rail, 'opacity', lock.toFixed(3));
     if (lock) {
-      const gap = 11 + 24 * (1 - lock);
       for (let i = 0; i < 4; i++) {
         const a = i % 2 ? x + w + gap - 22 : x - gap;
         const b = i >= 2 ? top + h + gap - 22 : top - gap;
@@ -270,7 +305,7 @@ const journey = (() => {
     move(duplicate, fit(dw, dh, cut, 0.5, 0.5) + shear(-skew, -travel));
     style(exposure, 'transform', shear(skew, travel));
   }
-  function album(distance) {
+  function floatPrints(distance) {
     const { H, W, narrow } = dims;
     const arrive = smooth(-1, -0.06, distance),
       leave = smooth(0.045, 0.68, distance);
@@ -281,6 +316,12 @@ const journey = (() => {
       fade,
     );
     style(title, 'pointerEvents', fade < 0.14 ? 'none' : '');
+    const roll = smooth(-0.85, 0.5, distance);
+    move(
+      orbits,
+      'rotate(' + lerp(-38, 27, roll) + 'deg) scale(' + (0.6 + 0.4 * arrive + 0.55 * leave) + ')',
+      fade,
+    );
     const locs = narrow
       ? [
           [-0.28, -0.305, -13],
@@ -298,7 +339,7 @@ const journey = (() => {
           [0.412, 0.025, -5],
           [0.3, 0.317, -9],
         ];
-    leaves.forEach((img, i) => {
+    leaves.forEach(({ img }, i) => {
       const [x, top, a] = locs[i],
         dir = i < 3 ? 1 : -1;
       const t = smooth(-1 + 0.063 * i, -0.025, distance);
@@ -308,7 +349,7 @@ const journey = (() => {
       const rotate = dir * (narrow ? 9 : 18) + dir * (1 - t) * 39 - dir * out * 31;
       move(
         img,
-        'translate(-50%,-50%) translate3d(' +
+        'translate(-50%,-50%) perspective(1050px) translate3d(' +
           x * W +
           'px,' +
           top * H +
@@ -322,6 +363,11 @@ const journey = (() => {
         smooth(0, 0.6, t) * (1 - smooth(0.45, 0.98, out)),
       );
     });
+  }
+  function album(distance, refresh) {
+    const { H, narrow } = dims;
+    // The last exposure moves on its own after the orbit is out of sight.
+    if (refresh || distance < 0.64 || lastAlbum < 0.64) floatPrints(distance);
     const opening = smooth(0.1, narrow ? 0.74 : 0.88, distance),
       visible = smooth(0.155, 0.3, distance);
     const shiftY = narrow ? 0.27 * (1 - smooth(0.25, 0.9, distance)) : 0.76 * (1 - smooth(0.3, 1.35, distance));
@@ -374,21 +420,20 @@ const journey = (() => {
       dirtyTrails = false;
     }
     ctx.clearRect(0, 0, w, h);
-    const scale = Math.max(w * 0.78, h * 0.76);
     ctx.save();
     ctx.translate(w / 2, h * 0.48);
     ctx.rotate(1.5 * t);
-    for (const { stars, color, alpha } of sky) {
+    for (const { stars, color, alpha, tips } of sky) {
       ctx.strokeStyle = ctx.fillStyle = color;
       ctx.globalAlpha = alpha * 0.56 * t * t;
       ctx.beginPath();
       for (const s of stars) {
-        ctx.moveTo(s.x * scale, s.y * scale);
-        ctx.arc(0, 0, s.radius * scale, s.theta, s.theta - s.span * t, true);
+        ctx.moveTo(s.px, s.py);
+        ctx.arc(0, 0, s.r, s.theta, s.theta - s.span * t, true);
       }
       ctx.stroke();
       ctx.globalAlpha = alpha;
-      for (const s of stars) ctx.fillRect(s.x * scale, s.y * scale, 1.65, 1.65);
+      ctx.fill(tips);
     }
     ctx.restore();
   }
@@ -407,7 +452,10 @@ const journey = (() => {
     const dt = previousTarget === y ? 1000 / 60 : Math.min(40, Math.max(1, now - previous));
     previous = now;
     previousTarget = target;
-    if (touch.matches || refresh) {
+    if (input) lastInput = now;
+    // A missed frame should not prolong the tail of a finished wheel gesture.
+    // At normal refresh rates the existing easing settles before this limit.
+    if (touch.matches || refresh || now - lastInput > 110) {
       y = target;
     } else if (input * delta >= 0) {
       const gap = Math.abs(delta);
@@ -449,7 +497,7 @@ const journey = (() => {
       );
     lastGlobe = rise;
     const distance = Math.max(-1, Math.min(1.35, (y - dims.dark) / H));
-    if (refresh || distance !== lastAlbum) album(distance);
+    if (refresh || distance !== lastAlbum) album(distance, refresh);
     lastAlbum = distance;
     const trailsProgress = smooth(1.12, 0.04, (dims.endY - y) / H);
     if (trailsProgress !== lastTrails || (refresh && trailsProgress > 0)) starTrails(trailsProgress);
@@ -486,7 +534,7 @@ const journey = (() => {
       for (const [el, props] of touched) for (const prop of props.keys()) el.style[prop] = '';
       touched.clear();
       portrait.parentElement.style.removeProperty('--brackets');
-      for (const el of [copy, controls]) inert(el, false);
+      for (const el of [copy, controls, chart]) inert(el, false);
       ctx?.clearRect(0, 0, trails.width, trails.height);
       frame.progress = 0;
       frame.pending = false;

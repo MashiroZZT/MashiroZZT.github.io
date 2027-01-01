@@ -800,11 +800,11 @@ html.still *::after {
     opacity: 0;
     transform: translate(-6px, 6px);
   }
-  .photo-link:is(:hover, :focus-visible) > span {
+  .photo-link:is(:hover:not(.passing), :focus-visible) > span {
     opacity: 1;
     transform: translate(0);
   }
-  .photo-link:is(:hover, :focus-visible) img {
+  .photo-link:is(:hover:not(.passing), :focus-visible) img {
     transform: scale(1.055);
   }
 }

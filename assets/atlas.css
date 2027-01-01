@@ -21,6 +21,11 @@
   fill: #b9ccea;
   pointer-events: none;
 }
+/* Large coast paths are decorative. Hit-test just the markers and map stage. */
+.atlas-world use[href="#globe-land"],
+.globe-edge {
+  pointer-events: none;
+}
 .globe-edge {
   stroke: #749bbc66;
   stroke-width: 1;
