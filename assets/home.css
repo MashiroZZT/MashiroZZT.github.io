@@ -572,7 +572,15 @@
   font: 400 0.79rem/1.6 var(--mono);
 }
 .life-chapter h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
   margin-bottom: 8px;
+}
+.school-mark {
+  flex: none;
+  width: 1.12em;
+  height: 1em;
 }
 .chapter-context {
   margin-top: 20px;
@@ -769,7 +777,7 @@ details[open] > summary .icon:last-child {
     font-size: 0.92rem;
   }
   .life-chapter h4 {
-    font-size: 1.75rem;
+    font-size: clamp(1.45rem, 7.7vw, 1.75rem);
   }
   .life-chapter .study-dates {
     font-size: 0.76rem;
