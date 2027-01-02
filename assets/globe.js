@@ -51,11 +51,38 @@
     kind: link.dataset.kind,
   }));
   const places = interactive ? atlas.places : [origin, ...stops];
+  const special = { chengdu: '#ffcf83', seattle: '#7bffe0', 'new-york': '#d4b6ff' };
   const markers = places.map((place) => ({
     place,
     point: sample(place.lon * rad, place.lat * rad, place),
-    color: { chengdu: '#ffcf83', seattle: '#7bffe0', 'new-york': '#d4b6ff' }[place.slug] || '#f6fdff',
+    color: special[place.slug] || '#f6fdff',
   }));
+  // Label only a few recorded stops. The preferred side and vertical offset
+  // fan the leaders out from the busiest clusters on the two coasts.
+  const landmarks = [];
+  if (interactive) {
+    for (const [slug, side, lift] of [
+      ['seattle', -1, -0.12],
+      ['new-york', 1, -0.08],
+      ['chengdu', -1, 0.08],
+      ['tokyo', 1, -0.26],
+      ['shanghai', 1, 0.27],
+      ['honolulu', -1, 0.35],
+      ['miami', 1, 0.35],
+      ['lofoten', 1, -0.1],
+      ['anchorage', -1, -0.27],
+      ['reykjavik', -1, -0.12],
+      ['helsinki', 1, 0.16],
+    ]) {
+      const mark = markers.find((m) => m.place.slug === slug);
+      if (!mark) continue;
+      const { lat, lon } = mark.place;
+      const coords =
+        Math.abs(lat).toFixed(2) + '°' + (lat < 0 ? 'S' : 'N') + '  ' +
+        Math.abs(lon).toFixed(2) + '°' + (lon < 0 ? 'W' : 'E');
+      landmarks.push({ mark, side, lift, coords, major: slug in special });
+    }
+  }
   const dots = [];
   const grid = [];
   function buildSurface() {
@@ -98,6 +125,8 @@
   let lon = startLon,
     lat = startLat,
     zoom = 1;
+  let hoveredName = null;
+  let controlsBox = null;
   let active = origin,
     all = false,
     turning = false,
@@ -168,6 +197,31 @@
     ctx.strokeStyle = '#b3eeff99';
     ctx.lineWidth = 0.9;
     ctx.stroke();
+    if (interactive && zoom < 1.25) {
+      // Match the engraved graduations on the flat atlas. Draw into the
+      // existing surface cache, well outside the route and marker layers.
+      ctx.save();
+      ctx.globalAlpha *= smooth(1.25, 1, zoom);
+      const rim = radius * 1.075;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rim, 0, tau);
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = '#9bdeff70';
+      ctx.stroke();
+      ctx.beginPath();
+      const ticks = width < 640 ? 120 : 240;
+      for (let i = 0; i < ticks; i++) {
+        const angle = (i * tau) / ticks;
+        const x = cos(angle);
+        const y = sin(angle);
+        const length = i % (ticks / 12) === 0 ? 9 : i % 5 === 0 ? 5 : 2;
+        ctx.moveTo(cx + x * (rim + 3), cy + y * (rim + 3));
+        ctx.lineTo(cx + x * (rim + 3 + length), cy + y * (rim + 3 + length));
+      }
+      ctx.strokeStyle = '#aae4ffab';
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   const palette = [
     [171, 255, 242],
@@ -254,7 +308,125 @@
     ctx.lineWidth = highlighted ? 1.35 : 1;
     ctx.strokeStyle = highlighted ? '#9affdece' : '#86d7ff73';
     ctx.stroke();
-    if (beacon) circle(beacon.x, beacon.y, 1.9, '#f8ffff');
+    if (beacon) circle(beacon.x, beacon.y, interactive && width < 640 ? 1.3 : 1.9, '#f8ffff');
+  }
+  function drawStar(mark, fade) {
+    const { x, y, color } = mark;
+    const size = width < 640 ? 5.5 : 7.5;
+    ctx.globalAlpha = fade;
+    circle(x, y, size * 2.35, color + '29');
+    circle(x, y, size * 1.65, '#071c34e0');
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - size);
+    ctx.quadraticCurveTo(x + 1, y - 1, x + size, y);
+    ctx.quadraticCurveTo(x + 1, y + 1, x, y + size);
+    ctx.quadraticCurveTo(x - 1, y + 1, x - size, y);
+    ctx.quadraticCurveTo(x - 1, y - 1, x, y - size);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // Reserve space for other pins, the active link and higher priority names.
+  function fits(left, right, y, h, placed) {
+    if (controlsBox && right > controlsBox.left && y + h > controlsBox.top) return false;
+    for (const b of placed) {
+      if (left < b.right + 8 && right > b.left - 8 && y - h < b.bottom + 10 && y + h > b.top - 10)
+        return false;
+    }
+    for (const m of markers) {
+      if (m.z < 0.01) continue;
+      const pad = m.place.slug in special ? 13 : 7;
+      if (m.x > left - pad && m.x < right + pad && Math.abs(m.y - y) < h + pad) return false;
+      if (m.place === active && m.place !== hoveredName) {
+        const mid = clamp(m.x, 70, width - 70);
+        const bottom = m.y < 55 ? m.y + 60 : m.y - 20;
+        if (left < mid + 84 && right > mid - 84 && y - h < bottom + 4 && y + h > bottom - 48)
+          return false;
+      }
+    }
+    return true;
+  }
+  // The labels share the pins' projection. Keep their type upright, letting
+  // the leader lengths change as the sphere turns under them.
+  function drawLandmarks(step) {
+    const compact = width < 640 || width < height * 1.44;
+    const base = Math.min(width, height) * 0.418;
+    const placed = [];
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (const item of landmarks) {
+      const { mark, major, lift, coords } = item;
+      const { x, y, z, place } = mark;
+      item.box = null;
+      if (placed.length >= (compact ? 4 : 6) || (place === active && place !== hoveredName)) continue;
+      // Fade through the horizon and the point where a leader changes sides.
+      const facing = (item.side * (x - cx)) / base + (major ? 0.42 : 0.22);
+      const opacity =
+        smooth(0.85, 1, step) *
+        smooth(major ? 0.04 : 0.25, major ? 0.32 : 0.45, z) *
+        smooth(0, 24, Math.min(x, width - x, y, height - y)) *
+        smooth(0, 0.06, Math.abs(facing));
+      if (opacity < 0.02) continue;
+      const side = facing < 0 ? -item.side : item.side;
+      const details = major && !compact;
+      const name = place.name();
+      const fontSize = major ? archive.text(compact ? 19 : 29, compact ? 16 : 23) : compact ? 12 : 15;
+      ctx.font = major
+        ? '500 ' + fontSize + 'px Cormorant, "Songti SC", serif'
+        : '500 ' + fontSize + 'px "DM Sans", sans-serif';
+      // Measure only when the language or type scale changes.
+      if (item.text !== name || item.fontSize !== fontSize) {
+        item.text = name;
+        item.fontSize = fontSize;
+        item.width = ctx.measureText(name).width;
+      }
+      const w = Math.max(item.width, details ? 121 : 0);
+      const h = fontSize / 2 + (details ? 11 : 3);
+      const edge = cx - w - (compact ? 13 : 24);
+      const offset = base * (major ? 1.36 : 1.22 - 0.28 * ((y - cy) / base) ** 2);
+      const tx = cx + side * Math.min(edge, offset);
+      const left = side < 0 ? tx - w : tx;
+      const gap = side * (tx - x);
+      const dy = lift * base + Math.sign(lift) * (h + 20) * smooth(45, 5, gap);
+      let ty = clamp(y + dy, h + 12, height - h - 12);
+      if (!fits(left, left + w, ty, h, placed)) {
+        if (!major) continue;
+        ty = clamp(y - dy, h + 12, height - h - 12);
+        if (!fits(left, left + w, ty, h, placed)) continue;
+      }
+      const box = { left, right: left + w, top: ty - h, bottom: ty + h };
+      placed.push(box);
+      if (opacity > 0.5) item.box = box;
+      const ink = place === active ? '#a4ffeb' : major ? mark.color : '#d5efff';
+      const end = tx - side * (compact ? 6 : 11);
+      ctx.textAlign = side > 0 ? 'left' : 'right';
+      ctx.globalAlpha = opacity * (major || place === active ? 0.95 : 0.74);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = major || place === active ? 1.2 : 0.85;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(end - side * clamp(gap * 0.24, 7, 46), ty);
+      ctx.lineTo(end, ty);
+      ctx.stroke();
+      circle(end, ty, major ? 2.1 : 1.6, ink);
+      ctx.globalAlpha = opacity;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#051325e6';
+      ctx.strokeText(name, tx, ty - (details ? 8 : 0));
+      ctx.fillStyle = ink;
+      ctx.fillText(name, tx, ty - (details ? 8 : 0));
+      if (details) {
+        ctx.font = '11px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#afc7de';
+        ctx.fillText(coords, tx, ty + 16);
+      }
+    }
+    ctx.restore();
   }
   function paint() {
     const animate = canMove();
@@ -297,33 +469,38 @@
         if (!interactive || all || route.from === active) drawRoute(route, i, animate);
       });
     ctx.globalAlpha = 1;
+    for (const mark of markers) surfacePoint(mark.point, mark);
+    if (interactive) drawLandmarks(step);
     let showLabel = false;
     for (const mark of markers) {
-      const { x, y, z, place } = surfacePoint(mark.point, mark);
+      const { x, y, z, place } = mark;
       if (z < 0.01) continue;
       const on = place === active || place === origin;
       const color = on ? '#95ffe8' : mark.color;
-      const size = on ? 5 : place.slug && place.slug in special ? 4 : 2.6;
+      const size = on ? 5 : interactive && width < 640 ? 1.9 : 2.6;
       if (on) {
         const r = size * (3 + (animate ? Math.sin(elapsed * 2) : 0));
         circle(x, y, r, color + '22');
         ctx.lineWidth = 0.9;
         ctx.strokeStyle = color + 'bb';
         ctx.stroke();
-        if (!fold && label && x > 0 && x < width && y > 0 && y < height) {
+        if (!fold && label && place !== hoveredName && x > 0 && x < width && y > 0 && y < height) {
           showLabel = true;
           label.style.left = clamp(x, 70, width - 70) + 'px';
           label.style.top = (y < 55 ? y + 60 : y - 20) + 'px';
           if (label.textContent !== place.name()) label.textContent = place.name();
         }
       }
-      circle(x, y, size * 2.3, color + '44');
-      circle(x, y, size, color);
+      const star = interactive && place.slug in special ? smooth(0.83, 0.98, step) : 0;
+      if (star < 1) {
+        circle(x, y, size * 2.3, color + '44');
+        circle(x, y, size, color);
+      }
+      if (star) drawStar(mark, star * smooth(0.01, 0.14, z));
     }
     if (label && label.hidden === showLabel) label.hidden = !showLabel;
     if (fold) ctx.restore();
   }
-  const special = { seattle: true, 'new-york': true, chengdu: true };
   // Input, resize and focus requests must reach the next frame. Only idle
   // rotation and the route pulses yield to a page scroll.
   let dirty = true;
@@ -393,6 +570,11 @@
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     if (!width || !height) return;
+    if (interactive) {
+      controlsBox = controls.offsetTop < height && controls.offsetLeft > width / 2
+        ? { left: controls.offsetLeft - 8, top: controls.offsetTop - 8 }
+        : null;
+    }
     const density = Math.min(devicePixelRatio, 2, Math.sqrt(2100000 / (width * height)));
     if (canvas.width !== Math.round(width * density) || canvas.height !== Math.round(height * density)) {
       surfaceKey = null;
@@ -441,6 +623,10 @@
   }
 
   const earth = canvas.parentElement;
+  document.fonts.ready.then(() => {
+    for (const item of landmarks) item.width = item.text = null;
+    redraw();
+  });
   const viewport = earth.parentElement;
   const stage = viewport.querySelector('.map-stage');
   const world = stage.querySelector('.atlas-world');
@@ -530,6 +716,14 @@
     const r = canvas.getBoundingClientRect();
     const x = ((event.clientX - r.left) * width) / r.width;
     const y = ((event.clientY - r.top) * height) / r.height;
+    // A name is a second touch target, even inside a nearby pin's hit radius.
+    hoveredName = null;
+    for (const { box, mark } of landmarks) {
+      if (box && x >= box.left - 4 && x <= box.right + 4 && y >= box.top - 4 && y <= box.bottom + 4) {
+        if (event.pointerType === 'mouse') hoveredName = mark.place;
+        return mark.place;
+      }
+    }
     let distance = event.pointerType === 'mouse' ? 12 : 22;
     let found = null;
     for (const mark of markers) {
@@ -558,9 +752,11 @@
     const p = pointers.get(e.pointerId);
     if (!p) {
       if (pointers.size || e.pointerType !== 'mouse') return;
+      const previousName = hoveredName;
       const place = hit(e);
       canvas.style.cursor = place ? 'pointer' : 'grab';
       atlas.hover(place);
+      if (hoveredName !== previousName) redraw();
       return;
     }
     const distance = pointers.size === 2 ? span() : 0;
@@ -631,6 +827,7 @@
       return !!fold;
     },
     highlight(place, showAll) {
+      if (place !== hoveredName || label.hasAttribute('href')) hoveredName = null;
       active = place;
       all = showAll;
       redraw();
