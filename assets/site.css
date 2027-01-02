@@ -1019,6 +1019,9 @@ html.cursor-on {
   --polaris: url('cursor.svg') 16 16;
   cursor: var(--polaris), auto;
 }
+.cursor-on .button.solid {
+  --polaris: url('cursor-ink.svg') 16 16;
+}
 .cursor-on :is(a[href], button:enabled, summary):not(.place-marker, dialog *, .map-viewport *) {
   cursor: var(--polaris), pointer;
 }

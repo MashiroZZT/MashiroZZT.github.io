@@ -320,10 +320,10 @@ const archive = (() => {
     document.body.append(canvas);
     document.documentElement.classList.add('cursor-on');
 
-    const star = new Path2D('M0 -1Q.08 -.08 1 0Q.08 .08 0 1Q-.08 .08 -1 0Q-.08 -.08 0 -1Z');
+    const star = new Path2D('M0 -1Q.1 -.1 1 0Q.1 .1 0 1Q-.1 .1 -1 0Q-.1 -.1 0 -1Z');
     const trail = [];
     const tau = Math.PI * 2;
-    let x, y, target, mode, click;
+    let x, y, target, mode, click, light;
     let dial = 0, finder = 0, previous = 0, frame = 0;
     const smoothstep = (t) => t * t * (3 - 2 * t);
     function glint(px, py, r, color) {
@@ -334,101 +334,70 @@ const archive = (() => {
       ctx.fill(star);
       ctx.restore();
     }
+    // A short trail in the same pale mint as the cover's shooting stars.
     function wake(now) {
-      if (trail.length && now - trail[0].time > 240) trail.length = 0;
+      const lifetime = 210;
+      if (trail.length && now - trail[0].time >= lifetime) trail.length = 0;
       const last = trail[0];
       if (!last || last.x !== x || last.y !== y) {
-        // Space highlights by distance travelled, independent of the refresh rate.
         const distance = last ? last.distance + Math.hypot(x - last.x, y - last.y) : 0;
-        trail.unshift({ x, y, time: now, distance: distance % 28, spark: distance >= 28 });
+        trail.unshift({ x, y, time: now, distance: distance % 38, spark: distance >= 38 });
       }
-      let length = 0, ox = 0, oy = 0;
+      let length = 0;
       for (let i = 1; i < trail.length; i++) {
         const a = trail[i - 1], b = trail[i];
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const step = Math.hypot(dx, dy);
-        length += step;
-        const fade = 1 - Math.max(length / 116, (now - b.time) / 240);
-        if (fade <= 0 || i > 36) {
+        length += Math.hypot(b.x - a.x, b.y - a.y);
+        const fade = 1 - Math.max(length / 92, (now - b.time) / lifetime);
+        if (fade <= 0 || i > 32) {
           trail.length = i;
           break;
         }
         ctx.beginPath();
         ctx.moveTo(a.x - x, a.y - y);
         ctx.lineTo(b.x - x, b.y - y);
-        ctx.globalAlpha = 0.18 * fade;
-        ctx.lineWidth = 9 * fade;
-        ctx.strokeStyle = '#5becff';
+        ctx.globalAlpha = 0.1 * fade;
+        ctx.lineWidth = 5 * fade;
+        ctx.strokeStyle = '#94f4da';
         ctx.stroke();
-        ctx.globalAlpha = 0.95 * fade;
-        ctx.lineWidth = 2 * fade;
-        ctx.strokeStyle = fade > 0.5 ? '#a8fff0' : '#bcaaff';
+        ctx.globalAlpha = 0.78 * fade;
+        ctx.lineWidth = 0.6 + 0.8 * fade;
+        ctx.strokeStyle = '#d9fffb';
         ctx.stroke();
-        // A fine strand of stardust follows the curve of the main tail.
-        ctx.beginPath();
-        ctx.moveTo(a.x - x + ox, a.y - y + oy);
-        const offset = Math.sin(length * 0.064) * 5 / step;
-        ox = -dy * offset;
-        oy = dx * offset;
-        ctx.lineTo(b.x - x + ox, b.y - y + oy);
-        ctx.globalAlpha = 0.72 * fade;
-        ctx.strokeStyle = '#b7bbff';
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
-        if (b.spark) {
-          ctx.globalAlpha = Math.sqrt(fade);
-          glint(b.x - x + ox * 1.7, b.y - y + oy * 1.7, 1 + 4 * fade, '#edfff9');
-        }
+        if (b.spark) glint(b.x - x, b.y - y, 1 + 2.5 * fade, '#f5fffd');
       }
     }
     function strokeMarks() {
-      ctx.strokeStyle = 'rgba(5, 23, 50, 0.62)';
-      ctx.lineWidth = 2.6;
+      // The thin shadow keeps the marks readable against bright photographs.
+      ctx.strokeStyle = light ? '#f5fffd66' : '#0316234d';
+      ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.strokeStyle = '#aafff1';
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = light ? '#123746' : '#d9fffb';
+      ctx.lineWidth = 0.95;
       ctx.stroke();
     }
     function orbit(progress) {
+      // Draw the same fine circle that surrounds Polaris in the sky chart.
       const t = 1 - (1 - progress) ** 3;
-      const r = 14 + 6 * t;
-      ctx.save();
-      ctx.globalAlpha = smoothstep(progress);
-      ctx.rotate(-2.1 + 2.22 * t);
+      const radius = 12 + 4 * t;
+      const angle = -0.75 + tau * t;
+      ctx.globalAlpha = 0.8 * smoothstep(progress);
       ctx.beginPath();
-      for (let i = 0; i < 2; i++) {
-        ctx.moveTo(r * Math.cos(0.28), r * Math.sin(0.28));
-        ctx.arc(0, 0, r, 0.28, 0.28 + 2.58 * t);
-        for (let j = -2; j <= 2; j++) {
-          const angle = Math.PI / 2 + j * 0.21;
-          const dx = Math.cos(angle), dy = Math.sin(angle);
-          const end = r + (j === 0 ? 8 : 5);
-          ctx.moveTo(dx * (r + 3), dy * (r + 3));
-          ctx.lineTo(dx * end, dy * end);
-        }
-        ctx.rotate(Math.PI);
-      }
+      ctx.arc(0, 0, radius, -0.75, angle);
       strokeMarks();
-      glint(-r, 0, 3.5, '#afffff');
-      glint(r, 0, 5.5, '#ffe5a3');
-      ctx.restore();
+      ctx.globalAlpha = smoothstep(progress);
+      glint(radius * Math.cos(angle), radius * Math.sin(angle), 2.8, light ? '#123746' : '#edfffa');
     }
     function viewfinder(progress) {
-      const t = 1 - (1 - progress) ** 3;
-      const r = 36 - 16 * t;
-      ctx.save();
-      ctx.globalAlpha = smoothstep(progress);
+      const r = 16 + 10 * (1 - progress) ** 3;
+      ctx.globalAlpha = 0.9 * smoothstep(progress);
       ctx.beginPath();
       for (let i = 0; i < 4; i++) {
-        ctx.moveTo(r - 8, r);
+        ctx.moveTo(r - 6, r);
         ctx.lineTo(r, r);
-        ctx.lineTo(r, r - 8);
-        ctx.moveTo(r, 0);
-        ctx.lineTo(r + 3, 0);
+        ctx.lineTo(r, r - 6);
         ctx.rotate(tau / 4);
       }
       strokeMarks();
-      ctx.restore();
     }
     function draw(now) {
       frame = 0;
@@ -446,18 +415,13 @@ const archive = (() => {
       ctx.restore();
       if (click) {
         const t = Math.min(1, Math.max(0, (now - click.time) / 480));
-        const r = 7 + 37 * (1 - (1 - t) ** 3);
+        const r = 7 + 28 * (1 - (1 - t) ** 3);
         ctx.save();
         ctx.translate(click.x - x, click.y - y);
-        ctx.globalAlpha = (1 - t) ** 2;
-        ctx.strokeStyle = '#b0fff4';
+        ctx.globalAlpha = 0.75 * (1 - t) ** 2;
         ctx.beginPath();
         ctx.arc(0, 0, r, 0, tau);
-        ctx.stroke();
-        for (let i = 0; i < 6; i++) {
-          ctx.rotate(tau / 6);
-          glint(r * 1.15, 0, i % 2 ? 5 : 3, i % 2 ? '#dcfff8' : '#ffe1a6');
-        }
+        strokeMarks();
         ctx.restore();
         if (t === 1) click = null;
       }
@@ -477,6 +441,7 @@ const archive = (() => {
       trail.length = 0;
       dial = finder = 0;
       click = target = mode = null;
+      light = false;
     }
     function point(event) {
       if (event.pointerType !== 'mouse' || archive.scrolling()) return reset();
@@ -487,6 +452,7 @@ const archive = (() => {
         const control = el.closest('a[href], button:enabled, summary');
         if (!control && el.closest('.about-copy p, .academic-page p')) return reset();
         target = el;
+        light = control?.matches('.button.solid');
         mode = control ? (control.matches('.photo-link') ? 'photo' : 'link') : null;
       }
       x = event.clientX;

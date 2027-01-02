@@ -258,6 +258,7 @@
       depth: random(0.25, 1),
       phase: Math.random() * tau,
       rate: random(0.6, 2.1),
+      link: 0,
     }));
     skyReady = false;
     lens.resize({ w, h, ratio, stars });
@@ -415,10 +416,6 @@
     aurora(delta);
     ctx.fillStyle = '#edfcff';
     const near = [];
-    // Let the cursor be a vertex of the existing constellation.
-    if (pointer.inside && document.documentElement.classList.contains('cursor-on')) {
-      near.push({ x: pointer.x, y: pointer.y, pull: drift * 0.65 });
-    }
     for (const star of stars) {
       const x = star.x + star.depth * dx;
       const y = star.y + star.depth * dy;
@@ -426,7 +423,7 @@
       const sky = y < h * (current === 0 ? 0.64 : 0.16) && current !== 1;
       const dist = drift > 0.01 ? Math.hypot(x - pointer.x, y - pointer.y) : Infinity;
       const pull = Math.max(0, 1 - dist / 155) * drift;
-      if (pull > 0.08) near.push({ x, y, pull });
+      if (pull > 0.08 || star.link) near.push({ x, y, pull, star });
       if (!sky && !pull) continue;
       ctx.globalAlpha = Math.min(1, (sky ? flicker * 0.79 : 0) + pull);
       ctx.beginPath();
@@ -439,21 +436,22 @@
         ctx.fillRect(x - size, y - 0.35, size * 2, 0.7);
       }
     }
-    // Connect stars around the pointer.
-    ctx.strokeStyle = '#c4fff6';
+    // Trace two short branches like the Little Dipper, fading between neighbours.
+    const tracing = pointer.inside && document.documentElement.classList.contains('cursor-on');
+    near.sort((a, b) => b.pull - a.pull);
+    ctx.strokeStyle = '#d9fffb';
     ctx.lineWidth = 0.8;
     for (let i = 0; i < near.length; i++) {
       const a = near[i];
-      for (let j = 0; j < i; j++) {
-        const b = near[j];
-        const distance = Math.hypot(b.x - a.x, b.y - a.y);
-        if (distance > 104) continue;
-        ctx.globalAlpha = (1 - distance / 114) * Math.min(a.pull, b.pull);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
+      const strength = tracing && i < 2 ? smooth(0.08, 0.35, a.pull) : 0;
+      a.star.link += (strength - a.star.link) * Math.min(1, delta * 10);
+      if (a.star.link < 0.01) a.star.link = 0;
+      if (!a.star.link || !a.pull) continue;
+      ctx.globalAlpha = 0.6 * a.star.link * a.pull;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(pointer.x, pointer.y);
+      ctx.stroke();
     }
     if (age > nextMeteor && current !== 1) {
       meteors.push({
