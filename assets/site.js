@@ -310,10 +310,12 @@ const archive = (() => {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const scale = Math.min(devicePixelRatio, 2);
-    canvas.width = canvas.height = Math.round(256 * scale);
+    const radius = 192, reach = radius - 20, lifetime = 300;
+    const scale = Math.min(devicePixelRatio, 1.75);
+    canvas.width = canvas.height = Math.round(radius * 2 * scale);
+    canvas.style.width = canvas.style.height = radius * 2 + 'px';
     ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
-    ctx.lineCap = 'round';
+    ctx.lineCap = ctx.lineJoin = 'round';
     canvas.className = 'cursor-fx';
     canvas.setAttribute('aria-hidden', 'true');
     canvas.hidden = true;
@@ -321,7 +323,12 @@ const archive = (() => {
     document.documentElement.classList.add('cursor-on');
 
     const star = new Path2D('M0 -1Q.1 -.1 1 0Q.1 .1 0 1Q-.1 .1 -1 0Q-.1 -.1 0 -1Z');
-    const trail = [];
+    const trail = [], sparks = [];
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    halo.addColorStop(0, '#ffffff');
+    halo.addColorStop(0.22, '#a4ffedb0');
+    halo.addColorStop(0.58, '#49f6d338');
+    halo.addColorStop(1, '#36c7e600');
     const tau = Math.PI * 2;
     let x, y, target, mode, click, light;
     let dial = 0, finder = 0, previous = 0, frame = 0;
@@ -334,37 +341,127 @@ const archive = (() => {
       ctx.fill(star);
       ctx.restore();
     }
-    // A short trail in the same pale mint as the cover's shooting stars.
-    function wake(now) {
-      const lifetime = 210;
-      if (trail.length && now - trail[0].time >= lifetime) trail.length = 0;
+    // Sample once per frame. Subdivide long strides so fast sweeps still bend
+    // smoothly, and space sparks by distance rather than by frame count.
+    function sample(now) {
       const last = trail[0];
-      if (!last || last.x !== x || last.y !== y) {
-        const distance = last ? last.distance + Math.hypot(x - last.x, y - last.y) : 0;
-        trail.unshift({ x, y, time: now, distance: distance % 38, spark: distance >= 38 });
+      const dx = last ? x - last.x : 0, dy = last ? y - last.y : 0;
+      const length = Math.hypot(dx, dy);
+      if (last && !length) return;
+      // Restart after a pause without extinguishing the old stars. Never
+      // draw a line between tabs, or across an instantaneous pointer jump.
+      if (!last || length > reach || now - last.time > lifetime) {
+        if (length > reach) sparks.length = 0;
+        trail.length = 0;
+        trail.push({ x, y, time: now, distance: last ? last.distance + length : 0, energy: 0 });
+        return;
       }
-      let length = 0;
-      for (let i = 1; i < trail.length; i++) {
-        const a = trail[i - 1], b = trail[i];
-        length += Math.hypot(b.x - a.x, b.y - a.y);
-        const fade = 1 - Math.max(length / 92, (now - b.time) / lifetime);
-        if (fade <= 0 || i > 32) {
-          trail.length = i;
-          break;
+      const dt = Math.max(1, now - last.time);
+      const speed = smoothstep(Math.min(1, length / dt));
+      const energy = speed + (last.energy - speed) * Math.exp(-dt / 44);
+      const steps = Math.ceil(length / 9);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const distance = last.distance + length * t;
+        const p = { x: last.x + dx * t, y: last.y + dy * t, time: last.time + (now - last.time) * t, distance, energy };
+        const index = Math.floor(distance / 13);
+        if (index > Math.floor(trail[0].distance / 13) && energy > 0.06) {
+          const spread = Math.sin(index * 2.4) * (5 + 18 * energy);
+          sparks.push({ ...p, vx: -dy * spread / length, vy: dx * spread / length - 5, index });
         }
-        ctx.beginPath();
-        ctx.moveTo(a.x - x, a.y - y);
-        ctx.lineTo(b.x - x, b.y - y);
-        ctx.globalAlpha = 0.1 * fade;
-        ctx.lineWidth = 5 * fade;
-        ctx.strokeStyle = '#94f4da';
-        ctx.stroke();
-        ctx.globalAlpha = 0.78 * fade;
-        ctx.lineWidth = 0.6 + 0.8 * fade;
-        ctx.strokeStyle = '#d9fffb';
-        ctx.stroke();
-        if (b.spark) glint(b.x - x, b.y - y, 1 + 2.5 * fade, '#f5fffd');
+        trail.unshift(p);
       }
+    }
+    // Offset each strand along the normal to the pointer's path, then join
+    // neighbouring midpoints with smooth curves, even on a tight turn.
+    function filament(width, phase) {
+      let px = 0, py = 0;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let i = 1; i < trail.length; i++) {
+        const p = trail[i], a = trail[i - 1], b = trail[i + 1] || p;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const u = (trail[0].distance - p.distance) / reach;
+        const bend = width * Math.sin(u * Math.PI) * Math.sin(phase + u * 7.5) / Math.max(1, Math.hypot(dx, dy));
+        const qx = p.x - x - dy * bend, qy = p.y - y + dx * bend;
+        ctx.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2);
+        px = qx;
+        py = qy;
+      }
+      ctx.lineTo(px, py);
+    }
+    function layer(width, opacity) {
+      ctx.lineWidth = width;
+      ctx.globalAlpha = opacity;
+      ctx.stroke();
+    }
+    function shine(amount, size) {
+      ctx.save();
+      ctx.scale(size, size);
+      ctx.globalAlpha = amount;
+      ctx.fillStyle = halo;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.scale(1.7, 0.12);
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    function wake(now) {
+      sample(now);
+      const head = trail[0];
+      const age = now - head.time;
+      while (trail.length > 1) {
+        const tip = trail[trail.length - 1];
+        if (head.distance - tip.distance < reach && now - tip.time < lifetime && trail.length <= 44) break;
+        trail.pop();
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (trail.length > 1) {
+        const fade = 1 - smoothstep(age / lifetime);
+        const energy = head.energy * fade;
+        const length = head.distance - trail[trail.length - 1].distance;
+        const beam = ctx.createRadialGradient(0, 0, 0, 0, 0, length);
+        beam.addColorStop(0, '#f4fffc');
+        beam.addColorStop(0.3, '#77ffde');
+        beam.addColorStop(0.66, '#50ccffad');
+        beam.addColorStop(1, '#a9a1ff00');
+        const phase = now * 0.003;
+        ctx.strokeStyle = beam;
+        filament(6 * energy, phase);
+        layer(3 + 19 * energy, 0.055 * energy);
+        layer(3 + 10 * energy, 0.12 * energy);
+        layer(2 + 4 * energy, 0.3 * energy);
+        layer(1 + 0.8 * energy, 0.92 * fade);
+        if (energy > 0.04) {
+          filament(17 * energy, phase + 2.1);
+          layer(7, 0.16 * energy);
+          layer(1, 0.88 * energy);
+          filament(13 * energy, phase - 1.6);
+          layer(0.85, 0.58 * energy);
+          shine(0.85 * energy, 22);
+        }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        const t = (now - p.time) / 590;
+        const distance = head.distance - p.distance;
+        if (t >= 1 || distance >= reach) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        const drift = 1 - (1 - t) ** 3;
+        const px = p.x - x + p.vx * drift, py = p.y - y + p.vy * drift;
+        const pulse = Math.sin(t * Math.PI);
+        ctx.globalAlpha = Math.min(1, (1 - distance / reach) * (1 - t) * (0.5 + p.energy));
+        if (p.index % 3 === 0) glint(px, py, 1 + 4.5 * pulse, '#ecfff9');
+        else {
+          ctx.fillStyle = '#b0fff5';
+          ctx.beginPath();
+          ctx.arc(px, py, 0.6 + 0.5 * pulse, 0, tau);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
     }
     function strokeMarks() {
       // The thin shadow keeps the marks readable against bright photographs.
@@ -380,12 +477,14 @@ const archive = (() => {
       const t = 1 - (1 - progress) ** 3;
       const radius = 12 + 4 * t;
       const angle = -0.75 + tau * t;
+      const sweep = Math.sin(Math.PI * progress);
+      if (!light) shine(sweep * 0.6, radius * 1.6);
       ctx.globalAlpha = 0.8 * smoothstep(progress);
       ctx.beginPath();
       ctx.arc(0, 0, radius, -0.75, angle);
       strokeMarks();
       ctx.globalAlpha = smoothstep(progress);
-      glint(radius * Math.cos(angle), radius * Math.sin(angle), 2.8, light ? '#123746' : '#edfffa');
+      glint(radius * Math.cos(angle), radius * Math.sin(angle), 2.8 + 2.7 * sweep, light ? '#123746' : '#edfffa');
     }
     function viewfinder(progress) {
       const r = 16 + 10 * (1 - progress) ** 3;
@@ -401,7 +500,7 @@ const archive = (() => {
     }
     function draw(now) {
       frame = 0;
-      ctx.clearRect(-128, -128, 256, 256);
+      ctx.clearRect(-radius, -radius, radius * 2, radius * 2);
       ctx.save();
       wake(now);
       // Reverse smoothly when the pointer crosses a control mid-transition.
@@ -415,21 +514,29 @@ const archive = (() => {
       ctx.restore();
       if (click) {
         const t = Math.min(1, Math.max(0, (now - click.time) / 480));
-        const r = 7 + 28 * (1 - (1 - t) ** 3);
+        const r = 6 + 40 * (1 - (1 - t) ** 3);
         ctx.save();
         ctx.translate(click.x - x, click.y - y);
-        ctx.globalAlpha = 0.75 * (1 - t) ** 2;
+        if (!light) shine((1 - t) ** 3, 36 + r * 0.5);
+        ctx.globalAlpha = 0.8 * (1 - t) ** 2;
         ctx.beginPath();
         ctx.arc(0, 0, r, 0, tau);
         strokeMarks();
+        ctx.rotate(t * 0.45);
+        ctx.globalAlpha = (1 - t) ** 1.5;
+        for (let i = 0; i < 8; i++) {
+          ctx.rotate(tau / 8);
+          glint(r * (i % 2 ? 0.87 : 1.18), 0, i % 2 ? 2.6 : 4.6, light ? '#123746' : '#d4fff5');
+        }
         ctx.restore();
         if (t === 1) click = null;
       }
-      canvas.style.transform = 'translate3d(' + (x - 128) + 'px,' + (y - 128) + 'px,0)';
-      const hide = !dial && !finder && !click && trail.length < 2;
+      canvas.style.transform = 'translate3d(' + (x - radius) + 'px,' + (y - radius) + 'px,0)';
+      const moving = trail.length > 1 || sparks.length > 0;
+      const hide = !dial && !finder && !click && !moving;
       if (canvas.hidden !== hide) canvas.hidden = hide;
       const changing = (showDial ? dial < 1 : dial > 0) || (showFinder ? finder < 1 : finder > 0);
-      if (click || trail.length > 1 || changing) {
+      if (click || moving || changing) {
         frame = requestAnimationFrame(draw);
       }
     }
@@ -438,7 +545,7 @@ const archive = (() => {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       canvas.hidden = true;
-      trail.length = 0;
+      trail.length = sparks.length = 0;
       dial = finder = 0;
       click = target = mode = null;
       light = false;
