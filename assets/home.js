@@ -40,6 +40,15 @@
   new MutationObserver(alignGuide).observe(nav, { subtree: true, attributeFilter: ['aria-current'] });
   document.addEventListener('archive-language', measureLinks);
 
+  // The decorative gradient follows the translated name without splitting its letters.
+  function syncSchoolNames() {
+    for (const name of document.querySelectorAll('.life-chapter h4 span')) {
+      name.dataset.light = name.textContent;
+    }
+  }
+  syncSchoolNames();
+  document.addEventListener('archive-language', syncSchoolNames);
+
   // Don't start a one-second photo zoom for every image crossing the pointer.
   const passing = new Set();
   for (const link of document.querySelectorAll('.life-chapter, .photo-link')) {

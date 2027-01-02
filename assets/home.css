@@ -572,63 +572,130 @@
   font: 400 0.79rem/1.6 var(--mono);
 }
 .life-chapter h4 {
+  --mark-width: 1.12em;
+  --mark-gap: 0.36em;
   display: flex;
   width: fit-content;
   align-items: center;
-  gap: 0.36em;
+  gap: var(--mark-gap);
   margin-bottom: 8px;
 }
 .school-mark {
   flex: none;
-  width: 1.12em;
+  width: var(--mark-width);
   height: 1em;
   overflow: visible;
 }
-.mark-light {
-  display: none;
+.mark-light,
+.mark-ribbon,
+.mark-glint,
+.life-chapter h4 span::before,
+.life-chapter h4 span::after {
+  display: var(--light-display, none);
   pointer-events: none;
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* Let the sweep finish fading before the animated SVG nodes stop. */
-  .mark-light {
-    opacity: 0;
+  .life-chapter h4 {
+    --cycle: 3.6s;
+    --entry: cubic-bezier(0.35, 0.21, 0.65, 0.55);
+    --exit: cubic-bezier(0.32, 0.3, 0.64, 0.98);
+    --halo: #71ffe2cd;
+    --bloom: #54dfa98c;
+    --ribbon: #78aaff00, #67baff 16%, #42edbe 32%, #9cffe0 44%, #fffef4 50%, #ffda88 58%, #ffd68400 69%;
+  }
+  .life-chapter h4:lang(zh-CN) {
+    --cycle: 3.15s;
+    --exit: cubic-bezier(0.32, 0.42, 0.62, 0.96);
+  }
+  .life-chapter:nth-of-type(2) h4 {
+    --halo: #72f7ff;
+    --bloom: #8686ffcc;
+    --ribbon: #a28aff00, #b59bff 16%, #849dff 32%, #76eaff 44%, white 50%, #53ffcf 58%, #83eaff00 69%;
+  }
+  /* Toggle each animated node on the same frame, including the SVG children. */
+  html:not(.still) .life-chapter:not(.passing) h4:hover {
+    --light-display: inline;
+    --light-opacity: 1;
+  }
+  .mark-ribbon,
+  .mark-glint {
+    transition: display 0.38s allow-discrete;
+  }
+  .mark-light,
+  .life-chapter h4 span::before,
+  .life-chapter h4 span::after {
+    opacity: var(--light-opacity, 0);
     transition: opacity 0.38s, display 0.38s allow-discrete;
-    filter: drop-shadow(0 0 6px #71ffe2cd) drop-shadow(0 0 15px #54dfa98c);
   }
-  .mark-light * {
-    display: inherit;
+  .mark-light {
+    filter: drop-shadow(0 0 6px var(--halo)) drop-shadow(0 0 15px var(--bloom));
   }
-  .life-chapter:nth-of-type(2) .mark-light {
-    filter: drop-shadow(0 0 6px #72f7ff) drop-shadow(0 0 15px #8686ffcc);
+  .life-chapter h4 span {
+    position: relative;
   }
-  html:not(.still) .life-chapter:not(.passing) h4:hover .mark-light {
-    display: inline;
-    opacity: 1;
+  .life-chapter h4 span::before,
+  .life-chapter h4 span::after {
+    position: absolute;
+    background-origin: content-box;
+    background-repeat: no-repeat;
+    background-size: 4.8em 100%;
+    animation: name-sweep var(--cycle) var(--entry) infinite;
+  }
+  /* Carry a soft reflection across the gap without painting over the type. */
+  .life-chapter h4 span::before {
+    content: '';
+    inset: -0.2em -0.5em -0.2em -1.8em;
+    padding: 0.2em 0.5em 0.2em 1.8em;
+    opacity: calc(var(--light-opacity, 0) * 0.16);
+    background-image:
+      radial-gradient(ellipse 0.9em 0.46em, var(--halo), transparent),
+      radial-gradient(ellipse 1em 0.045em, var(--halo), transparent);
+    mask-image: linear-gradient(to right, transparent, black 1.2em, black calc(100% - 1em), transparent);
+  }
+  .life-chapter h4 span::after {
+    content: attr(data-light) / '';
+    inset: -0.16em;
+    padding: 0.16em;
+    color: transparent;
+    background-image: linear-gradient(110deg, var(--ribbon));
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: drop-shadow(0 0 0.09em var(--halo)) drop-shadow(0 0 0.21em var(--bloom));
   }
   .mark-ribbon {
-    animation: mark-sweep 2.6s cubic-bezier(0.18, 0.32, 0.68, 0.9) infinite;
+    animation: mark-sweep var(--cycle) var(--entry) infinite;
   }
   .mark-glint {
     color: white;
     transform-box: fill-box;
     transform-origin: center;
-    animation: mark-spark 2.6s ease-in-out infinite;
+    animation: mark-spark var(--cycle) ease-in-out infinite;
   }
   .life-chapter:first-of-type .mark-glint {
-    animation-delay: 0.28s;
+    animation-delay: 0.14s;
     opacity: 0;
   }
 }
 @keyframes mark-sweep {
   from { transform: translateX(-76px); }
-  74%, to { transform: translateX(204px); }
+  25%, to { transform: translateX(204px); }
+}
+/* 100 SVG units = 1em. Keep the centre of the 4.8em band on the same
+   diagonal as the mark, then travel the remaining width of the name. */
+@keyframes name-sweep {
+  from { background-position-x: calc(-0.76em - var(--mark-width) - var(--mark-gap) - 2.4em); }
+  25% {
+    background-position-x: calc(2.04em - var(--mark-width) - var(--mark-gap) - 2.4em);
+    animation-timing-function: var(--exit);
+  }
+  89%, to { background-position-x: calc(100% + 4.8em); }
 }
 @keyframes mark-spark {
-  0%, 11%, 43%, 100% {
+  0%, 6%, 24%, 100% {
     opacity: 0;
     transform: scale(0.15) rotate(-35deg);
   }
-  22% {
+  13% {
     opacity: 1;
     transform: scale(1) rotate(0);
   }
