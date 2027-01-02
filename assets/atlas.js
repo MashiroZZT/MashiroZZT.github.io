@@ -32,7 +32,7 @@ const atlas = (() => {
     };
   });
   const bySlug = new Map(places.map((place) => [place.slug, place]));
-  let all = false;
+  let all = routes.getAttribute('aria-pressed') === 'true';
   let selected = null;
   let hovered = null;
   let globe = null;
