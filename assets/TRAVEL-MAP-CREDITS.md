@@ -2,6 +2,12 @@
 
 The map and globe share outlines from [Natural Earth 1:110m land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson), a [public domain dataset](https://www.naturalearthdata.com/about/terms-of-use/) whose authors include Tom Patterson and Nathaniel Vaughn Kelso.
 
+## Night map
+
+The flat map combines Natural Earth's 1:50m [shaded relief](https://github.com/nvkelso/natural-earth-raster/tree/f04832c819e7a203d159dffe93cd9245332d6b33/50m_rasters/SR_50M) and [Gray Earth with ocean bottom](https://github.com/nvkelso/natural-earth-raster/tree/f04832c819e7a203d159dffe93cd9245332d6b33/50m_rasters/GRAY_50M_SR_OB) with the [2016 Black Marble](https://visibleearth.nasa.gov/images/144898) night lights from NASA Earth Observatory. The [3 km image](https://github.com/vvanhee/earth-wallpaper/blob/b33f6bfd508b9fd7e4b8774a5ea3761bc01e2955/BlackMarble_2016_3km.jpg) uses Suomi NPP VIIRS Day/Night Band observations.
+
+The layers were reprojected to Equal Earth, recolored, and combined into a single local image. The warm lights show the distribution of nighttime illumination in 2016. The interactive stars and flight paths come from Zitao's travel records.
+
 ## Reading the atlas
 
 Zitao Zhang supplied the places and flight records. Chengdu is his hometown. Seattle and New York mark where he studied and lived. Points indicate approximate city or regional centers, including Lofoten and Yellowstone. Washington, DC, Salt Lake City and Charleston, South Carolina correspond to the original DC, SLC and Charleston labels.

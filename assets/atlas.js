@@ -21,6 +21,7 @@ const atlas = (() => {
     return {
       marker,
       slug: d.city,
+      departures: flights.filter((flight) => flight.from === d.city),
       lat: Number(d.lat),
       lon: Number(d.lon),
       x: Number(d.x),
@@ -67,8 +68,8 @@ const atlas = (() => {
           '拖动旋转，轻触星标看航线，点击地名进入。',
         )
       : text(
-          'Pinch to zoom. Tap a star for flights, then its name to explore.',
-          '双指缩放，轻触星标看航线，点击地名进入。',
+          'Swipe to pan. Pinch to zoom. Tap a star for flights, then its name to explore.',
+          '左右滑动，双指缩放。点星标看航线，点地名进入。',
         );
   }
   function setRoutes(active) {
@@ -78,10 +79,7 @@ const atlas = (() => {
     if (key === shownRoutes) return;
     shownRoutes = key;
     layer.replaceChildren();
-    const displayed = all ? flights : flights.filter((f) => f.from === active?.slug);
-    places.forEach(({ marker, slug }) =>
-      marker.classList.toggle('is-lit', !all && displayed.some((f) => f.to === slug)),
-    );
+    const displayed = all ? flights : active?.departures ?? [];
     for (const [i, f] of displayed.entries()) {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('class', 'flight-route' + (all ? ' network' : ''));
@@ -93,9 +91,14 @@ const atlas = (() => {
       layer.append(path);
       if (canMove()) {
         const dot = document.createElementNS(path.namespaceURI, 'circle');
-        dot.setAttribute('r', all ? '1.55' : '2.25');
+        dot.setAttribute('r', all ? '5.3' : '7');
         dot.setAttribute('class', 'flight-beacon');
         dot.style.offsetPath = 'path("' + f.d + '")';
+        if (all) {
+          const from = bySlug.get(f.from), to = bySlug.get(f.to);
+          const span = Math.hypot(to.x - from.x, to.y - from.y);
+          dot.style.animationDuration = (2.2 + span / 320).toFixed(2) + 's';
+        }
         dot.style.animationDelay = i * (all ? 47 : 185) + 'ms';
         layer.append(dot);
       }
@@ -120,9 +123,11 @@ const atlas = (() => {
   const degree = (v, negative, positive) => Math.abs(v).toFixed(2) + '° ' + (v < 0 ? negative : positive);
   function update() {
     const active = hovered || selected;
+    const destinations = new Set(active?.departures.map((flight) => flight.to));
     for (const place of places) {
       const on = place === active;
       place.marker.classList.toggle('is-active', on);
+      place.marker.classList.toggle('is-lit', destinations.has(place.slug));
     }
     tooltip.textContent = active ? active.name() : '';
     anchor.hidden = !active;
@@ -147,6 +152,12 @@ const atlas = (() => {
     link.hidden = !pinned;
     routes.setAttribute('aria-pressed', String(all));
     setRoutes(active);
+    // Emphasise departures without restarting the other routes' animation clocks.
+    if (!stage.hidden && all) {
+      for (const path of layer.querySelectorAll('.network')) {
+        path.classList.toggle('departure', path.dataset.from === active?.slug);
+      }
+    }
     globe?.highlight(active, all);
   }
   let checkHover = false;
