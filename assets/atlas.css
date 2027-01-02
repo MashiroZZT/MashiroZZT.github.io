@@ -309,6 +309,9 @@
   fill: #effffb;
   animation: fly 2.4s ease-in-out both 2;
 }
+.flight-route.network + .flight-beacon {
+  animation-iteration-count: infinite;
+}
 :is(.pause-traces, .is-projecting) :is(.marker-halo, .flight-route, .flight-beacon) {
   animation-play-state: paused;
 }
