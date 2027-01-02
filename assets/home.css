@@ -573,6 +573,7 @@
 }
 .life-chapter h4 {
   display: flex;
+  width: fit-content;
   align-items: center;
   gap: 0.36em;
   margin-bottom: 8px;
@@ -581,6 +582,56 @@
   flex: none;
   width: 1.12em;
   height: 1em;
+  overflow: visible;
+}
+.mark-light {
+  display: none;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Let the sweep finish fading before the animated SVG nodes stop. */
+  .mark-light {
+    opacity: 0;
+    transition: opacity 0.38s, display 0.38s allow-discrete;
+    filter: drop-shadow(0 0 6px #71ffe2cd) drop-shadow(0 0 15px #54dfa98c);
+  }
+  .mark-light * {
+    display: inherit;
+  }
+  .life-chapter:nth-of-type(2) .mark-light {
+    filter: drop-shadow(0 0 6px #72f7ff) drop-shadow(0 0 15px #8686ffcc);
+  }
+  html:not(.still) .life-chapter:not(.passing) h4:hover .mark-light {
+    display: inline;
+    opacity: 1;
+  }
+  .mark-ribbon {
+    animation: mark-sweep 2.6s cubic-bezier(0.18, 0.32, 0.68, 0.9) infinite;
+  }
+  .mark-glint {
+    color: white;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mark-spark 2.6s ease-in-out infinite;
+  }
+  .life-chapter:first-of-type .mark-glint {
+    animation-delay: 0.28s;
+    opacity: 0;
+  }
+}
+@keyframes mark-sweep {
+  from { transform: translateX(-76px); }
+  74%, to { transform: translateX(204px); }
+}
+@keyframes mark-spark {
+  0%, 11%, 43%, 100% {
+    opacity: 0;
+    transform: scale(0.15) rotate(-35deg);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
 }
 .chapter-context {
   margin-top: 20px;
