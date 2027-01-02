@@ -292,3 +292,222 @@ const archive = (() => {
   requestTrack();
   return { text, icon, canMove, assets, handleTouchDrag, scrolling, scrollPosition };
 })();
+
+// Only the short wake, focus marks and click echo are painted on the page.
+// The native SVG cursor owns the hotspot. No full-screen canvas or idle loop.
+(() => {
+  const mouse = matchMedia('(hover: hover) and (pointer: fine) and (forced-colors: none)');
+  let stop;
+  function sync() {
+    if (mouse.matches && archive.canMove()) {
+      if (!stop) stop = start();
+    } else if (stop) {
+      stop();
+      stop = undefined;
+    }
+  }
+  function start() {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const scale = Math.min(devicePixelRatio, 2);
+    canvas.width = canvas.height = Math.round(256 * scale);
+    ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
+    ctx.lineCap = 'round';
+    canvas.className = 'cursor-fx';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.hidden = true;
+    document.body.append(canvas);
+    document.documentElement.classList.add('cursor-on');
+
+    const star = new Path2D('M0 -1Q.08 -.08 1 0Q.08 .08 0 1Q-.08 .08 -1 0Q-.08 -.08 0 -1Z');
+    const trail = [];
+    const tau = Math.PI * 2;
+    let x, y, target, mode, click;
+    let dial = 0, finder = 0, previous = 0, frame = 0;
+    const smoothstep = (t) => t * t * (3 - 2 * t);
+    function glint(px, py, r, color) {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(r, r);
+      ctx.fillStyle = color;
+      ctx.fill(star);
+      ctx.restore();
+    }
+    function wake(now) {
+      if (trail.length && now - trail[0].time > 240) trail.length = 0;
+      const last = trail[0];
+      if (!last || last.x !== x || last.y !== y) {
+        // Space highlights by distance travelled, independent of the refresh rate.
+        const distance = last ? last.distance + Math.hypot(x - last.x, y - last.y) : 0;
+        trail.unshift({ x, y, time: now, distance: distance % 28, spark: distance >= 28 });
+      }
+      let length = 0, ox = 0, oy = 0;
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1], b = trail[i];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const step = Math.hypot(dx, dy);
+        length += step;
+        const fade = 1 - Math.max(length / 116, (now - b.time) / 240);
+        if (fade <= 0 || i > 36) {
+          trail.length = i;
+          break;
+        }
+        ctx.beginPath();
+        ctx.moveTo(a.x - x, a.y - y);
+        ctx.lineTo(b.x - x, b.y - y);
+        ctx.globalAlpha = 0.18 * fade;
+        ctx.lineWidth = 9 * fade;
+        ctx.strokeStyle = '#5becff';
+        ctx.stroke();
+        ctx.globalAlpha = 0.95 * fade;
+        ctx.lineWidth = 2 * fade;
+        ctx.strokeStyle = fade > 0.5 ? '#a8fff0' : '#bcaaff';
+        ctx.stroke();
+        // A fine strand of stardust follows the curve of the main tail.
+        ctx.beginPath();
+        ctx.moveTo(a.x - x + ox, a.y - y + oy);
+        const offset = Math.sin(length * 0.064) * 5 / step;
+        ox = -dy * offset;
+        oy = dx * offset;
+        ctx.lineTo(b.x - x + ox, b.y - y + oy);
+        ctx.globalAlpha = 0.72 * fade;
+        ctx.strokeStyle = '#b7bbff';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        if (b.spark) {
+          ctx.globalAlpha = Math.sqrt(fade);
+          glint(b.x - x + ox * 1.7, b.y - y + oy * 1.7, 1 + 4 * fade, '#edfff9');
+        }
+      }
+    }
+    function strokeMarks() {
+      ctx.strokeStyle = 'rgba(5, 23, 50, 0.62)';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.strokeStyle = '#aafff1';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+    function orbit(progress) {
+      const t = 1 - (1 - progress) ** 3;
+      const r = 14 + 6 * t;
+      ctx.save();
+      ctx.globalAlpha = smoothstep(progress);
+      ctx.rotate(-2.1 + 2.22 * t);
+      ctx.beginPath();
+      for (let i = 0; i < 2; i++) {
+        ctx.moveTo(r * Math.cos(0.28), r * Math.sin(0.28));
+        ctx.arc(0, 0, r, 0.28, 0.28 + 2.58 * t);
+        for (let j = -2; j <= 2; j++) {
+          const angle = Math.PI / 2 + j * 0.21;
+          const dx = Math.cos(angle), dy = Math.sin(angle);
+          const end = r + (j === 0 ? 8 : 5);
+          ctx.moveTo(dx * (r + 3), dy * (r + 3));
+          ctx.lineTo(dx * end, dy * end);
+        }
+        ctx.rotate(Math.PI);
+      }
+      strokeMarks();
+      glint(-r, 0, 3.5, '#afffff');
+      glint(r, 0, 5.5, '#ffe5a3');
+      ctx.restore();
+    }
+    function viewfinder(progress) {
+      const t = 1 - (1 - progress) ** 3;
+      const r = 36 - 16 * t;
+      ctx.save();
+      ctx.globalAlpha = smoothstep(progress);
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        ctx.moveTo(r - 8, r);
+        ctx.lineTo(r, r);
+        ctx.lineTo(r, r - 8);
+        ctx.moveTo(r, 0);
+        ctx.lineTo(r + 3, 0);
+        ctx.rotate(tau / 4);
+      }
+      strokeMarks();
+      ctx.restore();
+    }
+    function draw(now) {
+      frame = 0;
+      ctx.clearRect(-128, -128, 256, 256);
+      ctx.save();
+      wake(now);
+      // Reverse smoothly when the pointer crosses a control mid-transition.
+      const dt = Math.max(0, Math.min(48, now - previous));
+      previous = now;
+      const showDial = mode === 'link', showFinder = mode === 'photo';
+      dial = showDial ? Math.min(1, dial + dt / 390) : Math.max(0, dial - dt / 230);
+      finder = showFinder ? Math.min(1, finder + dt / 320) : Math.max(0, finder - dt / 230);
+      if (dial) orbit(dial);
+      if (finder) viewfinder(finder);
+      ctx.restore();
+      if (click) {
+        const t = Math.min(1, Math.max(0, (now - click.time) / 480));
+        const r = 7 + 37 * (1 - (1 - t) ** 3);
+        ctx.save();
+        ctx.translate(click.x - x, click.y - y);
+        ctx.globalAlpha = (1 - t) ** 2;
+        ctx.strokeStyle = '#b0fff4';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, tau);
+        ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          ctx.rotate(tau / 6);
+          glint(r * 1.15, 0, i % 2 ? 5 : 3, i % 2 ? '#dcfff8' : '#ffe1a6');
+        }
+        ctx.restore();
+        if (t === 1) click = null;
+      }
+      canvas.style.transform = 'translate3d(' + (x - 128) + 'px,' + (y - 128) + 'px,0)';
+      const hide = !dial && !finder && !click && trail.length < 2;
+      if (canvas.hidden !== hide) canvas.hidden = hide;
+      const changing = (showDial ? dial < 1 : dial > 0) || (showFinder ? finder < 1 : finder > 0);
+      if (click || trail.length > 1 || changing) {
+        frame = requestAnimationFrame(draw);
+      }
+    }
+    function reset() {
+      if (!frame && !target) return;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      canvas.hidden = true;
+      trail.length = 0;
+      dial = finder = 0;
+      click = target = mode = null;
+    }
+    function point(event) {
+      if (event.pointerType !== 'mouse' || archive.scrolling()) return reset();
+      if (event.type === 'pointermove' && event.buttons) return reset();
+      if (event.target !== target) {
+        const el = event.target;
+        if (el.closest('dialog, .map-viewport, input, textarea, select, [contenteditable], .north-star')) return reset();
+        const control = el.closest('a[href], button:enabled, summary');
+        if (!control && el.closest('.about-copy p, .academic-page p')) return reset();
+        target = el;
+        mode = control ? (control.matches('.photo-link') ? 'photo' : 'link') : null;
+      }
+      x = event.clientX;
+      y = event.clientY;
+      if (event.type === 'pointerdown' && event.button === 0) click = { x, y, time: performance.now() };
+      if (!frame) frame = requestAnimationFrame(draw);
+    }
+    const controller = new AbortController();
+    const options = { signal: controller.signal, passive: true };
+    for (const type of ['pointermove', 'pointerdown']) document.addEventListener(type, point, options);
+    for (const type of ['scroll', 'blur', 'pagehide']) window.addEventListener(type, reset, options);
+    for (const type of ['pointercancel', 'visibilitychange', 'keydown', 'dragstart']) document.addEventListener(type, reset, options);
+    document.documentElement.addEventListener('pointerleave', reset, options);
+    return () => {
+      controller.abort();
+      reset();
+      canvas.remove();
+      document.documentElement.classList.remove('cursor-on');
+    };
+  }
+  document.addEventListener('motionchange', sync);
+  mouse.addEventListener('change', sync);
+  sync();
+})();

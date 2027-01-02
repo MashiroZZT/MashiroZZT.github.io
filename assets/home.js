@@ -415,6 +415,10 @@
     aurora(delta);
     ctx.fillStyle = '#edfcff';
     const near = [];
+    // Let the cursor be a vertex of the existing constellation.
+    if (pointer.inside && document.documentElement.classList.contains('cursor-on')) {
+      near.push({ x: pointer.x, y: pointer.y, pull: drift * 0.65 });
+    }
     for (const star of stars) {
       const x = star.x + star.depth * dx;
       const y = star.y + star.depth * dy;
@@ -484,7 +488,7 @@
     meteors.push({ x: e.clientX + length * 0.28, y: y - length * 0.146, start: age, length });
   });
   hero.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || shot.progress >= 0.15 || !canMove() || e.target.closest('a,button')) {
+    if (e.pointerType !== 'mouse' || e.buttons || shot.progress >= 0.15 || !canMove() || e.target.closest('a,button')) {
       pointer.inside = false;
       return;
     }
